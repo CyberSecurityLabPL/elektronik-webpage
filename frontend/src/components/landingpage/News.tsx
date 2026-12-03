@@ -1,4 +1,4 @@
-import { getArticles, getLatestArticle } from "@/lib/api"
+import { getArticles } from "@/lib/api"
 import { MotionDiv, MotionLi } from "@/lib/motion"
 import {
   cn,
@@ -6,6 +6,7 @@ import {
   getAuthor,
   getDate,
   getImage,
+  markdownToPlainText,
 } from "@/lib/utils"
 import { ArrowRight, Newspaper } from "lucide-react"
 import { BrushUnderline } from "./shared/Decorations"
@@ -13,22 +14,18 @@ import Image from "next/image"
 import Link from "next/link"
 import { buttonVariants } from "../ui/button"
 
-type ArticleType = {
-  documentId: string
-  [key: string]: any
-}
-
 const LIST_LENGTH = 4
 
 export default async function News({ data: section }: { data?: any }) {
   const sectionId = section?.sectionId ?? "news"
 
-  const [articles, latestArticle] = await Promise.all([
-    getArticles() as Promise<{ data: ArticleType[] } | undefined>,
-    getLatestArticle(),
-  ])
-
-  const list = articles?.data?.slice(0, LIST_LENGTH) ?? []
+  // A CMS outage should only empty this section, not break the landing page.
+  const result = await getArticles(1).catch((error) => {
+    console.error(error)
+    return null
+  })
+  const latestArticle = result?.featured
+  const list = result?.articles.slice(0, LIST_LENGTH) ?? []
   const allNews = (
     <Link
       href="/aktualnosci"
@@ -57,8 +54,7 @@ export default async function News({ data: section }: { data?: any }) {
         >
           <div>
             <span className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-3.5 py-1.5 text-sm font-semibold text-primary">
-              <Newspaper className="h-4 w-4" aria-hidden="true" />
-              Z życia szkoły
+              <Newspaper className="h-4 w-4" aria-hidden="true" />Z życia szkoły
             </span>
             <h2 className="mt-5 text-[2rem] font-bold leading-tight tracking-tight text-foreground sm:text-5xl lg:text-[3.25rem]">
               Aktualności ze{" "}
@@ -178,7 +174,7 @@ function ArticleRow({ data }: { data: any }) {
   return (
     <Link
       href={`/aktualnosci/${data.documentId}`}
-      className="group -mx-3 flex items-center gap-4 rounded-2xl p-3 transition-colors lg:py-2.5 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-primary hc:hover:bg-background-muted sm:gap-5"
+      className="group -mx-3 flex items-center gap-4 rounded-2xl p-3 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-primary hc:hover:bg-background-muted sm:gap-5 lg:py-2.5"
     >
       <Thumb
         src={thumb}
@@ -202,7 +198,7 @@ function ArticleRow({ data }: { data: any }) {
 }
 
 function FeaturedArticle({ data }: { data: any }) {
-  const excerpt = data.description?.trim() || makeExcerpt(data.content)
+  const excerpt = data.description?.trim() || markdownToPlainText(data.content)
   const image = data.image?.url
   const ambient = data.image?.formats?.thumbnail?.url ?? image
 
@@ -248,7 +244,10 @@ function FeaturedArticle({ data }: { data: any }) {
       <div className="flex flex-col justify-center p-6 sm:p-8">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
           <DateText data={data} className="text-muted-foreground" />
-          <span aria-hidden="true" className="h-1 w-1 rounded-full bg-slate-300" />
+          <span
+            aria-hidden="true"
+            className="h-1 w-1 rounded-full bg-slate-300"
+          />
           <span className="font-medium text-primary">{getAuthor(data)}</span>
         </div>
         <h3 className="mt-3 text-balance text-2xl font-semibold leading-tight tracking-tight text-foreground transition-colors group-hover:text-primary sm:text-[1.75rem]">
@@ -268,19 +267,4 @@ function FeaturedArticle({ data }: { data: any }) {
       </div>
     </Link>
   )
-}
-
-/** Plain-text teaser from the article's Markdown content. */
-function makeExcerpt(content?: string, max = 220) {
-  if (!content) return ""
-  const text = content
-    .replace(/!\[[^\]]*]\([^)]*\)/g, " ") // images
-    .replace(/\[([^\]]*)]\([^)]*\)/g, "$1") // links -> text
-    .replace(/<[^>]+>/g, " ") // html
-    .replace(/^\s{0,3}(#{1,6}|>|[-*+]|\d+\.)\s+/gm, "") // headings, quotes, lists
-    .replace(/[*_~`|]+/g, "") // emphasis, code, table pipes
-    .replace(/\s+/g, " ")
-    .trim()
-  if (text.length <= max) return text
-  return text.slice(0, text.lastIndexOf(" ", max)).replace(/[,.;:–-]+$/, "") + "…"
 }

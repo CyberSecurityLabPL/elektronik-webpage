@@ -1,6 +1,0 @@
-User-Agent: *
-Allow: /
-
-Sitemap: https://elektronik.zgora.pl/sitemap.xml
-
-Disallow: /plan 

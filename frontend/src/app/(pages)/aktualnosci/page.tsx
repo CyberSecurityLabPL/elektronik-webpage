@@ -2,11 +2,10 @@ import PaginationComponent from "@/components/ArticlesPagination"
 import Header from "@/components/Header"
 import PageEnterAnimation from "@/components/PageEnterAnimation"
 import NewsCard from "@/components/cards/NewsCard"
-import { getArticles, getLatestArticle } from "@/lib/api"
+import { getArticles } from "@/lib/api"
 import { getDate } from "@/lib/utils"
 import type { Metadata } from "next"
-
-export const dynamic = "force-dynamic"
+import { notFound } from "next/navigation"
 
 export const metadata: Metadata = {
   title: "Elektronik - Aktualności",
@@ -15,17 +14,18 @@ export const metadata: Metadata = {
 }
 
 interface PageParams {
-  searchParams: Promise<{ page: string | undefined }>
+  searchParams: Promise<{ page?: string | string[] }>
 }
 
-async function page(props: PageParams) {
-  const searchParams = await props.searchParams
-  const page = searchParams["page"] ?? "1"
+export default async function Page(props: PageParams) {
+  const { page: pageParam = "1" } = await props.searchParams
+  const page = Number(pageParam)
 
-  const { data, meta } = await getArticles(page)
+  if (!Number.isInteger(page) || page < 1) notFound()
 
-  const articles = data as any[]
-  const featuredArticle = await getLatestArticle()
+  const { featured, articles, pageCount } = await getArticles(page)
+
+  if (page > pageCount) notFound()
 
   return (
     <>
@@ -34,28 +34,44 @@ async function page(props: PageParams) {
         subtitle="O to co dzieje się w naszej szkole!"
       />
       <PageEnterAnimation className="mx-auto mb-64 flex w-full max-w-7xl flex-col">
-        <div className="xs:flex hidden flex-col">
-          <h2 className="mt-8 pb-4 pl-8 text-lg font-bold text-foreground md:mt-4 lg:mt-0">
-            Najnowszy artykuł
-          </h2>
-          <NewsCard
-            title={featuredArticle.title}
-            description={featuredArticle.description}
-            link={`/aktualnosci/${featuredArticle.documentId}`}
-            date={getDate(featuredArticle)}
-            src={featuredArticle.image?.url}
-            variant="featured"
-          />
-        </div>
-        <div id="artykuly"></div>
-        <h2 className="xs:pl-8 xs:text-start mb-4 mt-8 text-center text-lg font-bold text-foreground">
+        {featured && (
+          <div className="xs:flex hidden flex-col">
+            <h2 className="mt-8 pb-4 pl-8 text-lg font-bold text-foreground md:mt-4 lg:mt-0">
+              Najnowszy artykuł
+            </h2>
+            <NewsCard
+              title={featured.title}
+              description={featured.description}
+              link={`/aktualnosci/${featured.documentId}`}
+              date={getDate(featured)}
+              src={featured.image?.url}
+              variant="featured"
+            />
+          </div>
+        )}
+        <h2
+          id="artykuly"
+          className="xs:pl-8 xs:text-start mb-4 mt-8 scroll-mt-32 text-center text-lg font-bold text-foreground"
+        >
           Wszystkie artykuły
         </h2>
         <div className="grid h-full w-full grid-cols-1 items-center justify-center gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {/* On phones the featured card is hidden, so show it in the list. */}
+          {featured && (
+            <div className="xs:hidden">
+              <NewsCard
+                title={featured.title}
+                description={featured.description}
+                link={`/aktualnosci/${featured.documentId}`}
+                date={getDate(featured)}
+                src={featured.image?.url}
+              />
+            </div>
+          )}
           {articles.length
-            ? articles.map((item: any) => (
+            ? articles.map((item) => (
                 <NewsCard
-                  key={item.id}
+                  key={item.documentId}
                   title={item.title}
                   description={item.description}
                   link={`/aktualnosci/${item.documentId}`}
@@ -63,12 +79,12 @@ async function page(props: PageParams) {
                   src={item.image?.url}
                 />
               ))
-            : "Brak artykułów do wyświetlenia"}
+            : !featured && "Brak artykułów do wyświetlenia"}
         </div>
         <div className="self-center py-4">
           <PaginationComponent
-            articlesCount={meta.pagination.total}
-            paramsPage={page}
+            page={page}
+            pageCount={pageCount}
             goToId="artykuly"
           />
         </div>
@@ -76,5 +92,3 @@ async function page(props: PageParams) {
     </>
   )
 }
-
-export default page

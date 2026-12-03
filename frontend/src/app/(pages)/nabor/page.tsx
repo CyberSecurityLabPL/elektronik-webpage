@@ -10,34 +10,25 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { getRecruitments } from "@/lib/api"
-import { Metadata } from "next"
+import { cmsMetadata } from "@/lib/metadata"
+import { notFound } from "next/navigation"
 import Link from "next/link"
 
-export const dynamic = "force-dynamic"
-
-export async function generateMetadata(): Promise<Metadata> {
-  const { seo } = await getRecruitments()
-
-  return {
-    title: seo.metaTitle,
-    description: seo.metaDescription,
-    keywords: seo.keywords,
-  }
-}
+export const generateMetadata = () =>
+  cmsMetadata(getRecruitments, { title: "Elektronik - Nabór" })
 
 export default async function Page() {
   const data = await getRecruitments()
 
+  if (!data) notFound()
+
   return (
     <main className="flex w-full flex-col items-center">
-      <Header
-        title={data?.heading ?? "Nabór"}
-        subtitle={data?.description ?? "Opis"}
-      />
+      <Header title={data.heading ?? "Nabór"} subtitle={data.description} />
       <PageEnterAnimation className="flex flex-col gap-4">
         <div className="flex flex-col items-center justify-center gap-4">
           <div className="px-4 text-center text-xs font-semibold lg:text-lg">
-            Jesteś już zdecydowany wypełnij wniosek o przyjęcie już teraz!
+            Jesteś już zdecydowany? Wypełnij wniosek o przyjęcie już teraz!
           </div>
           <Button asChild variant={"outline"}>
             <Link
@@ -45,12 +36,12 @@ export default async function Page() {
                 "https://nabor.pcss.pl/zielonagora/szkolaponadpodstawowa/start"
               }
             >
-              Wypełnij wniosek Online
+              Wypełnij wniosek online
             </Link>
           </Button>
-          <div className="flex items-center ">
+          <div className="flex items-center">
             <p className="text-xs lg:text-base">
-              Jesli potrzebujesz dokumentów znajdziesz je&nbsp;
+              Jeśli potrzebujesz dokumentów znajdziesz je&nbsp;
               <Link className="text-primary underline" href="/dokumenty">
                 tutaj
               </Link>
@@ -58,25 +49,33 @@ export default async function Page() {
           </div>
           <div className="flex items-center">
             <p className="text-xs lg:text-base">
-              <Link className="text-primary underline" href="https://nabor.pcss.pl/zielonagora/szkolaponadpodstawowa/Informator/Calkulator">
+              <Link
+                className="text-primary underline"
+                href="https://nabor.pcss.pl/zielonagora/szkolaponadpodstawowa/Informator/Calkulator"
+              >
                 Kalkulator punktów
-              </Link><br/>
-              <Link className="text-primary underline" href="https://www.zielona-gora.pl/nabor-do-szkol-ponadpodstawowych-2026/">
-                INFORMATOR NA STRONIE MIASTA ZG - terminy postępowania rekrutacyjnego, wymagane załączniki do pobrania
+              </Link>
+              <br />
+              <Link
+                className="text-primary underline"
+                href="https://www.zielona-gora.pl/nabor-do-szkol-ponadpodstawowych-2026/"
+              >
+                INFORMATOR NA STRONIE MIASTA ZG - terminy postępowania
+                rekrutacyjnego, wymagane załączniki do pobrania
               </Link>
             </p>
           </div>
         </div>
-        <div className="flex w-full flex-col  gap-4 ">
-          {data.recruitment_groups.map((recruitments: any, index: number) => (
+        <div className="flex w-full flex-col gap-4">
+          {data.recruitment_groups?.map((recruitments: any, index: number) => (
             <div key={index} className="pb-6">
               <div className="flex w-full flex-col justify-between px-2 pb-2 sm:flex-row sm:gap-24 sm:px-0 md:w-auto">
-                <h1 className=" text-base font-semibold sm:text-2xl md:text-3xl">
+                <h2 className="text-base font-semibold sm:text-2xl md:text-3xl">
                   {recruitments.title}
-                </h1>
+                </h2>
               </div>
 
-              <div className="flex w-full justify-center ">
+              <div className="flex w-full justify-center">
                 <Table className="font-medium">
                   <TableHeader>
                     <TableRow className="hc:text-black">
@@ -90,10 +89,10 @@ export default async function Page() {
                     </TableRow>
                   </TableHeader>
                   <TableBody className="text-xs lg:text-base">
-                    {recruitments.recruitments.map(
+                    {recruitments.recruitments?.map(
                       (row: any, index: number) => (
                         <TableRow
-                          className="w-full bg-background  hover:bg-muted/90 hover:underline hover:hc:bg-background-muted"
+                          className="w-full bg-background hover:bg-muted/90 hover:underline hover:hc:bg-background-muted"
                           key={row.profession + index}
                         >
                           <TableCell className="p-0 font-medium">
@@ -107,7 +106,7 @@ export default async function Page() {
                           <TableCell className="p-0 text-center">
                             <Link
                               href={row.link}
-                              className="block h-full w-full p-4 "
+                              className="block h-full w-full p-4"
                             >
                               {row.spaces}
                             </Link>
@@ -122,7 +121,7 @@ export default async function Page() {
                           </TableCell>
                         </TableRow>
                       )
-                    ) ?? "Brak danych!"}
+                    )}
                   </TableBody>
                 </Table>
               </div>

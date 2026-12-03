@@ -108,9 +108,13 @@ function plural(n: number, [one, few, many]: [string, string, string]) {
  * ------------------------------------------------------------------------- */
 
 export default async function Programs() {
-  const data = await getRecruitments()
-  const groups: Group[] = ((data?.recruitment_groups ??
-    []) as StrapiRecruitmentGroup[])
+  const data = await getRecruitments().catch((error) => {
+    console.error(error)
+    return null
+  })
+  const groups: Group[] = (
+    (data?.recruitment_groups ?? []) as StrapiRecruitmentGroup[]
+  )
     .map((g) => ({
       title: formatGroupTitle(g.title ?? ""),
       programs: (g.recruitments ?? [])
@@ -225,7 +229,8 @@ export default async function Programs() {
                         }}
                         className={cn(
                           "h-full",
-                          big && "w-[80%] max-w-sm shrink-0 snap-start sm:w-auto sm:max-w-none"
+                          big &&
+                            "w-[80%] max-w-sm shrink-0 snap-start sm:w-auto sm:max-w-none"
                         )}
                       >
                         <ProgramCard program={program} index={i + 1} />

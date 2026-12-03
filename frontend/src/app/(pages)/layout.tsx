@@ -1,27 +1,20 @@
 import Footer from "@/components/Footer"
 import Navbar from "@/components/Navbar"
 import PageWrapper from "@/components/PageWrapper"
-import { getNavigation } from "@/lib/api"
+import { getSiteNavigation } from "@/lib/navigation"
 
-export const dynamic = "force-dynamic"
-
-const Layout = async ({
+export default async function Layout({
   children,
-}: Readonly<{
-  children: React.ReactNode
-}>) => {
-  const { link_groups: navItems, ...additionalLinks } = await getNavigation()
+}: Readonly<{ children: React.ReactNode }>) {
+  const navigation = await getSiteNavigation()
 
   return (
     <PageWrapper>
-      <Navbar navItems={navItems} additionalLinks={additionalLinks} />
+      <Navbar navigation={navigation} />
       <div className="page-padding relative flex min-h-[calc(100vh-8rem)] w-full flex-col justify-start bg-background">
         {children}
       </div>
-
-      <Footer />
+      <Footer groups={navigation.groups} />
     </PageWrapper>
   )
 }
-
-export default Layout

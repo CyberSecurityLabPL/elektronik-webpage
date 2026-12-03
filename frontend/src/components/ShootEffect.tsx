@@ -65,7 +65,7 @@ interface fade {
 function hover(
   e: any,
   active: boolean,
-  setActive: Function,
+  setActive: (active: boolean) => void,
   src: string | string[],
   amount: number,
   sparkle: boolean,

@@ -1,54 +1,12 @@
 import Link from "next/link"
-import { getNavigation } from "@/lib/api"
+import { sponsors } from "@/content/sponsors"
+import type { NavGroup } from "@/lib/navigation"
 import Github from "./icons/Github"
 import Facebook from "./icons/Facebook"
 import Instagram from "./icons/Instagram"
 import Image from "next/image"
 import ShootEffect from "./ShootEffect"
 import { Skyline } from "./landingpage/shared/Shapes"
-
-const sponsors = [
-  {
-    name: "Ekoenergetyka",
-    logo: "/assets/sponsors/ekoenergetka.svg",
-    url: "https://ekoenergetyka.com.pl/",
-  },
-  {
-    name: "Hertz Systems",
-    logo: "/assets/sponsors/hertz.svg",
-    url: "https://hertzsystems.com/",
-  },
-  {
-    name: "Gedia Poland",
-    logo: "/assets/sponsors/gedia.svg",
-    url: "https://www.gedia.com/pl/",
-  },
-  {
-    name: "KSC",
-    logo: "/assets/sponsors/ksc.svg",
-    url: "https://www.ksc-automation.eu/",
-  },
-  {
-    name: "Seco/Warwick",
-    logo: "/assets/sponsors/seco.svg",
-    url: "https://www.secowarwick.com/",
-  },
-  {
-    name: "ESA",
-    logo: "/assets/sponsors/esa.svg",
-    url: "https://www.esa.int/",
-  },
-  {
-    name: "BHP Ex",
-    logo: "/assets/sponsors/bhpexFooter.svg",
-    url: "https://bhpex.pl/",
-  },
-  {
-    name: "Swiss Krono",
-    logo: "/assets/sponsors/swiss.svg",
-    url: "https://www.swisskrono.pl/",
-  },
-]
 
 function Sponsors() {
   return (
@@ -63,7 +21,7 @@ function Sponsors() {
             className="flex h-12 w-24 items-center justify-center sm:w-28"
           >
             <Image
-              src={sponsor.logo}
+              src={sponsor.footerLogo ?? sponsor.logo}
               alt={sponsor.name}
               width={112}
               height={48}
@@ -94,7 +52,7 @@ const socials = [
   },
 ]
 
-export default function Footer() {
+export default function Footer({ groups }: { groups: NavGroup[] }) {
   return (
     <footer className="w-full hc:mt-20">
       <Skyline fill="#262727" shadow="#F4F4F4" className="-mb-px hc:hidden" />
@@ -135,7 +93,7 @@ export default function Footer() {
 
             {/* Sitemap */}
             <nav aria-label="Mapa strony" className="lg:col-span-9">
-              <Sitemap />
+              <Sitemap groups={groups} />
             </nav>
           </div>
 
@@ -162,7 +120,12 @@ export default function Footer() {
                 rel="noopener noreferrer"
                 aria-label="Cyber Security Lab"
               >
-                <Image alt="Cyber Security Lab" width={96} height={48} src="/assets/CSL.svg" />
+                <Image
+                  alt="Cyber Security Lab"
+                  width={96}
+                  height={48}
+                  src="/assets/CSL.svg"
+                />
               </Link>
             </div>
           </div>
@@ -172,40 +135,35 @@ export default function Footer() {
   )
 }
 
-async function Sitemap() {
-  const nav = await getNavigation()
-  const groups: any[] = nav?.link_groups ?? []
+function Sitemap({ groups }: { groups: NavGroup[] }) {
   if (!groups.length) return null
 
   return (
     // CSS columns balance groups of very different length (e.g. "O szkole")
     <div className="columns-2 gap-x-8 sm:columns-3 xl:columns-4">
-      {groups.map((panel: any, index: number) => {
-        const links =
-          index === 0
-            ? [{ name: "Galeria", href: "galeria", isExternal: false }, ...panel.links]
-            : panel.links
-        return (
-          <div key={index} className="mb-8 break-inside-avoid">
-            <h2 className="pb-3 text-sm font-bold text-[#CACACA] hc:text-primary">
-              {panel.name}
-            </h2>
-            <ul className="flex flex-col gap-2">
-              {links.map((link: any, i: number) => (
-                <li key={i}>
-                  <Link
-                    className="text-sm text-[#808080] hover:text-[#CACACA] hover:underline hc:text-muted-foreground hover:hc:text-foreground"
-                    href={link.isExternal ? link.href : `/${link.href}`}
-                    target={link.isExternal ? "_blank" : undefined}
-                  >
-                    {link.name ?? "Empty"}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )
-      })}
+      {groups.map((group) => (
+        <div key={group.name} className="mb-8 break-inside-avoid">
+          <h2 className="pb-3 text-sm font-bold text-[#CACACA] hc:text-primary">
+            {group.name}
+          </h2>
+          <ul className="flex flex-col gap-2">
+            {group.links.map((link) => (
+              <li key={link.href}>
+                <Link
+                  className="text-sm text-[#808080] hover:text-[#CACACA] hover:underline hc:text-muted-foreground hover:hc:text-foreground"
+                  href={link.href}
+                  {...(link.isExternal && {
+                    target: "_blank",
+                    rel: "noopener noreferrer",
+                  })}
+                >
+                  {link.name}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
     </div>
   )
 }

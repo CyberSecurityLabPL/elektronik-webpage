@@ -1,114 +1,71 @@
 "use client"
-import { useTheme } from "next-themes"
+
+import { AnimatePresence, motion } from "framer-motion"
 import Image from "next/image"
-import { useEffect } from "react"
+import { useEffect, useState } from "react"
 
-import { useState, useRef } from "react"
-import { motion, AnimatePresence } from "framer-motion"
+const LOGO_CLASSES =
+  "block h-[80px] w-auto object-contain transition-[height] duration-200 group-data-[smaller=true]:h-[60px] md:h-[80px]"
 
-type Logo = {
-  key: string
-  getSrc: (theme?: string) => string
-  alt: string
-}
-
-const LOGOS: Logo[] = [
-  {
-    key: "theme-dependent",
-    getSrc: (theme?: string) =>
-      theme === "high-contrast"
-        ? "/assets/logo/logo_highcontrast.svg"
-        : "/assets/logo/animated/logo_blue-initial.svg",
-    alt: "Logo"
-  },
-  {
-    key: "zseis_logo",
-    getSrc: () => "/assets/logo/logo_zseis.png",
-    alt: "ZSEiS Logo"
-  }
-]
-
+/**
+ * Alternates between the Elektronik and the ZSEiS logo every 10 seconds.
+ * The theme variant is chosen with CSS (`hc:`), so the server and the client
+ * render the same markup and there is no hydration mismatch.
+ */
 const Logo = () => {
-  const { theme } = useTheme()
-  const [currentIdx, setCurrentIdx] = useState(0)
-  const intervalRef = useRef<NodeJS.Timeout | null>(null)
+  const [showSchoolLogo, setShowSchoolLogo] = useState(false)
 
-  // Change image every 10s
   useEffect(() => {
-    intervalRef.current = setInterval(() => {
-      setCurrentIdx((prev) => (prev + 1) % LOGOS.length)
-    }, 10_000)
-    return () => {
-      if (intervalRef.current) clearInterval(intervalRef.current)
-    }
+    const interval = setInterval(
+      () => setShowSchoolLogo((previous) => !previous),
+      10_000
+    )
+    return () => clearInterval(interval)
   }, [])
 
-  // Theme switch: only react if currently on theme-dependent logo (index 0)
-  useEffect(() => {
-    if (currentIdx === 0) {
-      // poke state so framer will notice a new image if theme changed
-      setCurrentIdx(0)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [theme])
-
-  const currentLogo = LOGOS[currentIdx]
-  const srcLogo = currentLogo.getSrc(theme)
-
   return (
-    <div
-      className="
-        relative
-        transition-all duration-200
-        h-[80px] group-data-[smaller=true]:h-[60px] md:h-[80px]
-        w-auto flex items-center
-      "
-    >
-      <AnimatePresence mode="wait">
+    <div className="relative flex h-[80px] w-auto items-center transition-[height] duration-200 group-data-[smaller=true]:h-[60px] md:h-[80px]">
+      <AnimatePresence mode="wait" initial={false}>
         <motion.div
-          key={currentLogo.key + (currentLogo.key === "theme-dependent" ? theme : "")}
-          initial={{
-            opacity: 0,
-            scale: 0.92,
-            y: 16,
-            filter: "blur(8px)",
-          }}
-          animate={{
-            opacity: 1,
-            scale: 1.0,
-            y: 0,
-            filter: "blur(0px)",
-          }}
-          exit={{
-            opacity: 0,
-            scale: 0.92,
-            y: -16,
-            filter: "blur(8px)",
-          }}
+          key={showSchoolLogo ? "zseis" : "elektronik"}
+          initial={{ opacity: 0, scale: 0.92, y: 16 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          exit={{ opacity: 0, scale: 0.92, y: -16 }}
           transition={{
             type: "spring",
-            duration: 0.7,
             stiffness: 150,
             damping: 24,
             opacity: { duration: 0.38 },
-            filter: { duration: 0.38 },
           }}
-          className="flex items-center h-full w-auto"
+          className="flex h-full w-auto items-center"
         >
-          <Image
-            src={srcLogo}
-            priority
-            alt={currentLogo.alt}
-            style={{ objectFit: "contain", height: "100%", width: "auto" }}
-            width={160}
-            height={100}
-            className={`
-              transition-all duration-200
-              h-[80px] group-data-[smaller=true]:h-[60px] md:h-[80px]
-              w-auto
-              block
-            `}
-          />
+          {showSchoolLogo ? (
+            <Image
+              src="/assets/logo/logo_zseis.png"
+              alt="ZSEiS Elektronik"
+              width={160}
+              height={100}
+              className={LOGO_CLASSES}
+            />
+          ) : (
+            <>
+              <Image
+                src="/assets/logo/animated/logo_blue-initial.svg"
+                alt="Elektronik"
+                priority
+                width={160}
+                height={100}
+                className={`${LOGO_CLASSES} hc:hidden`}
+              />
+              <Image
+                src="/assets/logo/logo_highcontrast.svg"
+                alt="Elektronik"
+                width={160}
+                height={100}
+                className={`${LOGO_CLASSES} hidden hc:block`}
+              />
+            </>
+          )}
         </motion.div>
       </AnimatePresence>
     </div>

@@ -2,7 +2,7 @@
 import { cn } from "@/lib/utils"
 import { ChevronsUpDown } from "lucide-react"
 import Link from "next/link"
-import { useEffect, useState } from "react"
+import { useMemo, useState } from "react"
 import { Button } from "../ui/button"
 import {
   Command,
@@ -21,48 +21,61 @@ type TimetableItem = {
   name: string
 }
 
-const Footer = ({ timetableItems }: { timetableItems: TimetableItem[] }) => {
-  const [selectedId, setSelectedId] = useState("")
+/** Class names come as e.g. "1Ta 1technik …" – drop the digit from the 2nd word. */
+const formatClassName = (name: string) => {
+  const parts = name.split(" ")
+  if (parts[1]) parts[1] = parts[1].slice(1)
+  return parts.join(" ")
+}
+
+const Footer = ({
+  timetableItems,
+  currentId,
+}: {
+  timetableItems: TimetableItem[]
+  currentId: string
+}) => {
   const [open, setOpen] = useState(false)
   const router = useRouter()
 
-  useEffect(() => {
-    router.push(`/plan?id=${selectedId}`)
-  }, [selectedId, router])
-
-  const timetableData = [
-    {
-      heading: "Oddziały",
-      items: timetableItems.filter((item) => item.id.startsWith("o")),
-    },
-    {
-      heading: "Nauczyciele",
-      items: timetableItems.filter((item) => item.id.startsWith("n")),
-    },
-    {
-      heading: "Sale",
-      items: timetableItems.filter((item) => item.id.startsWith("s")),
-    },
-  ]
+  const timetableData = useMemo(
+    () => [
+      {
+        heading: "Oddziały",
+        items: timetableItems
+          .filter((item) => item.id.startsWith("o"))
+          .map((item) => ({ ...item, name: formatClassName(item.name) })),
+      },
+      {
+        heading: "Nauczyciele",
+        items: timetableItems.filter((item) => item.id.startsWith("n")),
+      },
+      {
+        heading: "Sale",
+        items: timetableItems.filter((item) => item.id.startsWith("s")),
+      },
+    ],
+    [timetableItems]
+  )
 
   return (
-    <div className="relative flex w-full  flex-col items-center justify-center gap-4 bg-primary py-4 sm:flex-row md:h-20">
+    <div className="relative flex w-full flex-col items-center justify-center gap-4 bg-primary py-4 sm:flex-row md:h-20">
       <Select
         open={open}
         setOpen={setOpen}
-        setValue={setSelectedId}
-        value={selectedId}
+        setValue={(id) => router.push(`/plan?id=${encodeURIComponent(id)}`)}
+        value={currentId}
         data={timetableData}
         name={"Wyszukaj..."}
         allItems={timetableItems}
       />
-      <div className="flex items-center justify-center  gap-2">
+      <div className="flex items-center justify-center gap-2">
         <Button
           variant={"secondary"}
           asChild
           className="right-2 bg-white md:absolute"
         >
-          <Link href={"/"}> Wroć do strony głównej</Link>
+          <Link href="/">Wróć do strony głównej</Link>
         </Button>
         <ChangeThemeButton />
       </div>
@@ -89,22 +102,6 @@ function Select({
 }) {
   const [searchQuery, setSearchQuery] = useState("")
 
-  const modifiedItems = data[0].items.map((item) => {
-    let nameParts = item.name.split(" ")
-    if (nameParts[1]) {
-      nameParts[1] = nameParts[1].slice(1)
-    }
-    return {
-      ...item,
-      name: nameParts.join(" "),
-    }
-  })
-  const newData = [
-    { heading: "Oddziały", items: modifiedItems },
-    ...data.slice(1),
-  ]
-  const removeNumbers = (str: string) => str.replace(/(\d+[A-Za-z]+)\d+/, "$1")
-
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
@@ -122,7 +119,7 @@ function Select({
           </span>
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="min-w-[1000px] overflow-hidden rounded-xl bg-background p-0 hc:bg-background">
+      <PopoverContent className="w-[min(1000px,calc(100vw-2rem))] overflow-hidden rounded-xl bg-background p-0 hc:bg-background">
         <Command className="bg-background" shouldFilter={false}>
           <CommandInput
             placeholder={name}
@@ -131,7 +128,7 @@ function Select({
             onValueChange={setSearchQuery}
           />
           <div className="grid w-full grid-cols-1 p-4 md:grid-cols-3">
-            {newData.map((group) => (
+            {data.map((group) => (
               <CommandList
                 key={group.heading}
                 className="hidden overflow-y-auto md:block"
@@ -148,7 +145,7 @@ function Select({
                     )
                     .map((info) => (
                       <CommandItem
-                        key={info.name}
+                        key={info.id}
                         value={info.name}
                         onSelect={() => {
                           setValue(info.id)
@@ -170,7 +167,7 @@ function Select({
             ))}
             <CommandList className="block overflow-y-auto md:hidden">
               <CommandEmpty>Nic nie znaleziono.</CommandEmpty>
-              {newData.map((group) => (
+              {data.map((group) => (
                 <CommandGroup
                   heading={group.heading}
                   className="scroll-m-4"
@@ -186,7 +183,7 @@ function Select({
                     )
                     .map((info) => (
                       <CommandItem
-                        key={info.name + "asd"}
+                        key={info.id}
                         value={info.name}
                         onSelect={() => {
                           setValue(info.id)

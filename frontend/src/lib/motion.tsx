@@ -2,20 +2,6 @@
 
 import { motion } from "framer-motion"
 
-export const staggerContainer = (
-  staggerChildren: any,
-  delayChildren: number
-) => {
-  return {
-    hidden: {},
-    show: {
-      transition: {
-        staggerChildren: staggerChildren,
-        delayChildren: delayChildren || 0,
-      },
-    },
-  }
-}
-
+/** Client-side motion primitives that can be rendered from server components. */
 export const MotionDiv = motion.div
 export const MotionLi = motion.li

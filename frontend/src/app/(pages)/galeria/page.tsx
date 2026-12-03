@@ -1,7 +1,8 @@
+import Gallery, { type GalleryPhoto } from "@/components/Gallery"
 import Header from "@/components/Header"
 import { getImages } from "@/lib/api"
+import { getImage } from "@/lib/utils"
 import type { Metadata } from "next"
-import Gallery from "@/components/Gallery"
 
 export const metadata: Metadata = {
   title: "Elektronik - Galeria",
@@ -9,15 +10,31 @@ export const metadata: Metadata = {
   keywords: ["grafika", "zdjecia", "galeria", "ckziu", "zseis"],
 }
 
-const Page = async () => {
+export default async function Page() {
   const data = await getImages()
+
+  // Only what the gallery needs is sent to the browser, not the whole
+  // Strapi response with every image format.
+  const photos: GalleryPhoto[] = (data?.files ?? [])
+    .filter((file: any) => file.url && file.width && file.height)
+    .map((file: any) => ({
+      id: file.id,
+      alt: file.alternativeText || file.caption || "",
+      width: file.width,
+      height: file.height,
+      src: getImage(file.url),
+      preview: getImage(file.formats?.small?.url ?? file.url),
+      thumb: getImage(file.formats?.thumbnail?.url ?? file.url),
+    }))
 
   return (
     <div className="flex h-full w-full flex-col items-center justify-center">
       <Header title="Galeria" subtitle="Zobacz zdjęcia naszej szkoły." />
-      <Gallery initialData={data} />
+      {photos.length ? (
+        <Gallery photos={photos} />
+      ) : (
+        <p className="text-muted-foreground">Brak zdjęć w galerii.</p>
+      )}
     </div>
   )
 }
-
-export default Page

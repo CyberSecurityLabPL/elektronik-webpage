@@ -2,9 +2,10 @@ import { type ClassValue, clsx } from "clsx"
 import { twMerge } from "tailwind-merge"
 import ReactMarkdown, { Options } from "react-markdown"
 import rehypeRaw from "rehype-raw"
+import rehypeSanitize, { defaultSchema } from "rehype-sanitize"
 import { getStrapiAssetUrl } from "./strapi-assets"
 import remarkGfm from "remark-gfm"
-import { add, format, isWeekend, startOfWeek } from "date-fns"
+import { add, isWeekend, startOfWeek } from "date-fns"
 import { pl } from "date-fns/locale/pl"
 
 export function cn(...inputs: ClassValue[]) {
@@ -19,26 +20,6 @@ export function getSectionDataByName(name: string, data: any) {
   if (!section) return null
   return section
 }
-/**
- * Flattens the strapi response getting rid of .specified keys eg .data or .attributes .
- * @param obj - The data obj to flatten
- * @param flatteners - The keys array eg .data or .attributes
- * @param keepMeta - Determines if the obj shouldn't be flatten at the top level
- * @returns The flattened data.
- */
-export function flattenStrapiResponse(
-  obj: any,
-  keepMeta?: boolean,
-  flatteners: string[] = ["data", "attributes"]
-) {
-  if (keepMeta) {
-    for (const key of flatteners) {
-      if (hasKey(obj, key)) obj[key] = flatten(obj[key], flatteners)
-    }
-    return obj
-  } else return flatten(obj, flatteners)
-}
-
 /**
  * Return a correct date
  * @param article Article object to get date from
@@ -62,30 +43,19 @@ export function getDayOfWeek(day: number) {
   return add(mon, { days: day - 1 })
 }
 
-function flatten(obj: any, flatteners: string[]) {
-  const isObject = (obj: any) =>
-    Object.prototype.toString.call(obj) === "[object Object]"
-
-  const isArray = (obj: any) =>
-    Object.prototype.toString.call(obj) === "[object Array]"
-
-  for (const key of flatteners) {
-    if (hasKey(obj, key)) {
-      obj = obj[key] === null || obj[key] === undefined ? (obj = {}) : obj[key]
-    }
-  }
-
-  for (const key of Object.keys(obj)) {
-    if (isObject(obj[key]) || isArray(obj[key])) {
-      obj[key] = flatten(obj[key], flatteners)
-    }
-  }
-
-  return obj
-}
-
-function hasKey(obj: any, key: string) {
-  return Object.keys(obj).includes(key)
+/**
+ * Raw HTML from the CMS is allowed (tables, colours, …) but sanitised, so an
+ * editor account can't inject scripts or event handlers into the site.
+ */
+const sanitizeSchema = {
+  ...defaultSchema,
+  tagNames: [...(defaultSchema.tagNames ?? []), "u", "colgroup", "col"],
+  attributes: {
+    ...defaultSchema.attributes,
+    "*": [...(defaultSchema.attributes?.["*"] ?? []), "className", "style"],
+    th: [...(defaultSchema.attributes?.th ?? []), "scope"],
+    col: ["span", "width", "style"],
+  },
 }
 
 export function renderMarkdown(markdown: string, options?: Readonly<Options>) {
@@ -176,7 +146,7 @@ export function renderMarkdown(markdown: string, options?: Readonly<Options>) {
 
   return (
     <ReactMarkdown
-      rehypePlugins={[rehypeRaw]}
+      rehypePlugins={[rehypeRaw, [rehypeSanitize, sanitizeSchema]]}
       remarkPlugins={[remarkGfm]}
       {...restOptions}
       components={{
@@ -190,41 +160,127 @@ export function renderMarkdown(markdown: string, options?: Readonly<Options>) {
 }
 
 /**
- * Formats provided date string to dd/MM/yyyy HH:mm
- * @param date - The date string, if null will use current date
- * @returns The formatted date
+ * All dates are shown in the school's time zone, no matter where the code
+ * runs (the server container uses UTC), so server and client render the
+ * same text.
  */
+export const TIME_ZONE = "Europe/Warsaw"
+
+function formatParts(
+  date: string | number | Date | undefined,
+  options: Intl.DateTimeFormatOptions
+) {
+  const parts = new Intl.DateTimeFormat("pl-PL", {
+    timeZone: TIME_ZONE,
+    ...options,
+  }).formatToParts(date === undefined ? new Date() : new Date(date))
+
+  return Object.fromEntries(
+    parts.map((part) => [part.type, part.value])
+  ) as Record<Intl.DateTimeFormatPartTypes, string>
+}
+
+/** `dd.MM.yyyy - HH:mm` */
 export function formatDate(date?: string) {
-  return format(new Date(date ?? new Date()), "dd.MM.yyyy - HH:mm")
+  const p = formatParts(date, {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  })
+  return `${p.day}.${p.month}.${p.year} - ${p.hour}:${p.minute}`
+}
+
+/** `dd/MM/yyyy` */
+export function formatDateYear(date?: string) {
+  const p = formatParts(date, {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  })
+  return `${p.day}/${p.month}/${p.year}`
+}
+
+/** `yyyy-MM-dd` – the format Strapi uses for `date` fields. */
+export function formatStrapiDate(date?: string | Date) {
+  const p = formatParts(date, {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  })
+  return `${p.year}-${p.month}-${p.day}`
+}
+
+/** `dd/MM` */
+export function formatDateMonth(date?: string) {
+  const p = formatParts(date, { day: "2-digit", month: "2-digit" })
+  return `${p.day}/${p.month}`
+}
+
+/** `01 grudnia 2026` */
+export function formatDayMonthYear(date?: string | number) {
+  const p = formatParts(date, {
+    day: "2-digit",
+    month: "long",
+    year: "numeric",
+  })
+  return `${p.day} ${p.month} ${p.year}`
+}
+
+/** Today's date in the school's time zone as `yyyy-MM-dd`. */
+export const getToday = () => formatStrapiDate(new Date())
+
+/**
+ * Adds `amount` days to a calendar day (`yyyy-MM-dd`), skipping weekends
+ * when `skipWeekends` is set. Works on UTC, so it never shifts the day.
+ */
+export function addSchoolDays(
+  day: string,
+  amount: number,
+  skipWeekends = true
+) {
+  const date = new Date(`${day}T00:00:00Z`)
+  const step = amount < 0 ? -1 : 1
+  let left = Math.abs(amount)
+
+  while (left > 0) {
+    date.setUTCDate(date.getUTCDate() + step)
+    const weekday = date.getUTCDay()
+    if (!skipWeekends || (weekday !== 0 && weekday !== 6)) left--
+  }
+
+  return date.toISOString().slice(0, 10)
+}
+
+/** Whether a calendar day (`yyyy-MM-dd`) falls on Saturday or Sunday. */
+export function isWeekendDay(day: string) {
+  const weekday = new Date(`${day}T00:00:00Z`).getUTCDay()
+  return weekday === 0 || weekday === 6
+}
+
+/** Checks that the string is a real `yyyy-MM-dd` calendar day. */
+export function isValidDay(day: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return false
+  const date = new Date(`${day}T00:00:00Z`)
+  return !isNaN(date.getTime()) && date.toISOString().slice(0, 10) === day
 }
 
 /**
- * Formats provided date string to dd/MM/yyyy
- * @param date - The date string if null will use current
- * @returns The formatted date
+ * Formats a calendar day (`yyyy-MM-dd`) as `Środa 3 grudnia 2026`.
+ * The day is formatted as-is, without any time zone shift.
  */
-export const formatDateYear = (date?: string) =>
-  format(new Date(date ?? new Date()), "dd/MM/yyyy")
-
-export const formatStrapiDate = (date?: string | Date) =>
-  format(new Date(date ?? new Date()), "yyyy-MM-dd")
-
-export const formatDateMonth = (date?: string) =>
-  format(new Date(date ?? new Date()), "dd/MM")
-
-export const formatDayMonthYear = (date?: string | number) =>
-  format(new Date(date ?? new Date()), "dd MMMM yyyy", { locale: pl })
-
-/**
- * Formats provided date string to eeee dd/MM/yyyy
- * @param date - The date string if null will use current
- * @returns The formatted date with a week name in front
- */
-export const formatDateWeek = (date?: string | Date) =>
-  capitalizeFirstLetter(
-    // @ts-ignore - locale is not in the types
-    format(new Date(date ?? new Date()), "eeee d MMMM yyyy", { locale: pl })
-  )
+export function formatDateWeek(day: string) {
+  const text = new Intl.DateTimeFormat("pl-PL", {
+    timeZone: "UTC",
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(new Date(`${day}T00:00:00Z`))
+  return capitalizeFirstLetter(text)
+}
 
 export const getImage = (
   src: string | undefined | null,
@@ -232,43 +288,41 @@ export const getImage = (
 ) => (src ? getStrapiAssetUrl(src) : notFoundSrc ?? "/default/not-found.svg")
 
 interface Author {
-  firstname: string
-  lastname: string
-  username?: string
+  firstname?: string | null
+  lastname?: string | null
 }
 
+const DEFAULT_AUTHOR = "Pracownik CKZiU"
+
 /**
- * Formats data to get authors full name
- * @param data data object at level of attributes ( contains createdBy and updatedBy )
- * @returns returns author full name
+ * Full name of the last editor (or the creator) of a CMS entry.
+ * Strapi doesn't expose admin users through the public API, so this
+ * usually falls back to a generic author.
  */
-export const getAuthor = (data?: {
-  createdBy: Author
-  updatedBy: Author
-}): string => {
-  const defaultAuthor = "Pracownik CKZiU"
+export function getAuthor(data?: {
+  createdBy?: Author | null
+  updatedBy?: Author | null
+}): string {
+  const author = data?.updatedBy?.firstname ? data.updatedBy : data?.createdBy
+  if (!author?.firstname) return DEFAULT_AUTHOR
 
-  if (!data || !data?.createdBy) return defaultAuthor
+  return [author.firstname, author.lastname].filter(Boolean).join(" ")
+}
 
-  if (!data?.updatedBy) {
-    const createdByExists = Object.keys(data?.createdBy).length > 0
-
-    if (!createdByExists) return defaultAuthor
-
-    const author = createdByExists ? data?.createdBy : data?.updatedBy
-
-    const fullAuthor = `${author?.firstname} ${author?.lastname ? author?.lastname : ""}`
-
-    return fullAuthor
-  } else {
-    const updatedByExists = Object.keys(data?.updatedBy).length > 0
-
-    if (!updatedByExists) return defaultAuthor
-
-    const fullAuthor = `${data?.updatedBy.firstname} ${data?.updatedBy.lastname ? data?.updatedBy.lastname : ""}`
-
-    return fullAuthor
-  }
+/** Plain-text teaser from Markdown content (for excerpts and meta tags). */
+export function markdownToPlainText(content?: string | null, max = 220) {
+  if (!content) return ""
+  const text = content
+    .replace(/!\[[^\]]*]\([^)]*\)/g, " ") // images
+    .replace(/\[([^\]]*)]\([^)]*\)/g, "$1") // links -> text
+    .replace(/<[^>]+>/g, " ") // html
+    .replace(/^\s{0,3}(#{1,6}|>|[-*+]|\d+\.)\s+/gm, "") // headings, quotes, lists
+    .replace(/[*_~`|]+/g, "") // emphasis, code, table pipes
+    .replace(/\s+/g, " ")
+    .trim()
+  if (text.length <= max) return text
+  const cut = text.lastIndexOf(" ", max)
+  return text.slice(0, cut > 0 ? cut : max).replace(/[,.;:–-]+$/, "") + "…"
 }
 
 export function getRandomInt(min: number, max: number) {

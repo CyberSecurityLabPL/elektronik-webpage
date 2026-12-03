@@ -1,348 +1,297 @@
-import { PAGINATION_LIMIT } from "@/config"
-import axios, { AxiosError, AxiosResponse } from "axios"
+import "server-only"
+
+import { PAGINATION_LIMIT, REVALIDATE } from "@/config"
 import qs from "qs"
 
 // This address is resolved by the Next.js server, never by a site visitor.
 // In Docker it points to the internal service DNS name; when running
 // `next dev` directly it reaches the locally published Strapi port.
-const strapiInternalUrl =
+export const strapiInternalUrl =
   process.env.STRAPI_INTERNAL_URL ??
   (process.env.NODE_ENV === "development"
     ? "http://127.0.0.1:5000"
     : "http://strapi:5000")
 
+const authHeaders: HeadersInit = process.env.STRAPI_API_KEY
+  ? { Authorization: `Bearer ${process.env.STRAPI_API_KEY}` }
+  : {}
+
+export class StrapiError extends Error {
+  constructor(
+    message: string,
+    public readonly status?: number
+  ) {
+    super(message)
+    this.name = "StrapiError"
+  }
+}
+
+type Query = Record<string, unknown>
+
+interface FetchOptions {
+  query?: Query
+  /** Seconds to keep the response in the Next.js data cache. */
+  revalidate?: number
+  /** Cache tags, so a Strapi webhook can revalidate content on demand. */
+  tags?: string[]
+  /** `api` → `/api/*` (content API), `root` → custom plugin routes. */
+  base?: "api" | "root"
+}
+
+function stringifyQuery(query: Query) {
+  return qs.stringify(query, {
+    encodeValuesOnly: true,
+    encoder: (str, defaultEncoder, _charset, type): string => {
+      if (type === "value" && typeof str === "string") {
+        return defaultEncoder(str).replace(/%3A/g, ":")
+      }
+
+      return defaultEncoder(str)
+    },
+  })
+}
+
 /**
- * The API instance for making HTTP requests.
+ * Low level Strapi request.
+ *
+ * - Responses are cached in the Next.js data cache for `REVALIDATE` seconds
+ *   (works even on dynamically rendered routes, because `revalidate` is set
+ *   explicitly) and deduplicated within a single render.
+ * - `404` resolves to `null`, every other failure throws a `StrapiError`
+ *   so it reaches the nearest `error.tsx` instead of crashing on `undefined`.
  */
-export const api = axios.create({
-  baseURL: `${strapiInternalUrl}/api`,
-  headers: {
-    Authorization: process.env.STRAPI_API_KEY
-      ? `${process.env.STRAPI_API_KEY}`
-      : "",
-  },
-})
+async function strapiFetch<T = any>(
+  path: string,
+  { query, revalidate = REVALIDATE, tags, base = "api" }: FetchOptions = {}
+): Promise<T | null> {
+  const search = query ? `?${stringifyQuery(query)}` : ""
+  const prefix = base === "api" ? "/api" : ""
+  const url = `${strapiInternalUrl}${prefix}${path}${search}`
 
-export const backend = axios.create({
-  baseURL: strapiInternalUrl,
-  headers: {
-    Authorization: process.env.STRAPI_API_KEY
-      ? `Bearer ${process.env.STRAPI_API_KEY}`
-      : "",
-  },
-})
+  let res: Response
+  try {
+    res = await fetch(url, {
+      headers: authHeaders,
+      next: { revalidate, tags: ["strapi", ...(tags ?? [])] },
+    })
+  } catch (error) {
+    throw new StrapiError(`Strapi request failed: ${path} (${error})`)
+  }
 
-function formatedQs(query: { [key: string]: any }) {
-  return qs.stringify(
-    { ...query },
-    {
-      encodeValuesOnly: true,
-      encoder: (str, defaultEncoder, charset, type): string => {
-        if (type === "value" && typeof str === "string") {
-          return defaultEncoder(str).replace(/%3A/g, ":")
-        }
+  if (res.status === 404) return null
 
-        return defaultEncoder(str)
-      },
+  if (!res.ok) {
+    if (res.status === 401 || res.status === 403) {
+      console.error(
+        `Strapi rejected the request to ${path} (${res.status}). Check STRAPI_API_KEY and its permissions.`
+      )
     }
-  )
+    throw new StrapiError(
+      `Strapi responded with ${res.status} for ${path}`,
+      res.status
+    )
+  }
+
+  return (await res.json()) as T
 }
 
-export async function getNavigation(): Promise<any> {
+/** Single types and single documents: unwraps `{ data }`. */
+async function getData<T = any>(path: string, options?: FetchOptions) {
+  const json = await strapiFetch<{ data: T | null }>(path, options)
+  return json?.data ?? null
+}
+
+/**
+ * For data that only decorates the page (alert bar, lucky number, …).
+ * A failure is logged and rendered as "no data" instead of an error page.
+ */
+async function optional<T>(promise: Promise<T>): Promise<T | null> {
   try {
-    const { data } = await api.get<AxiosResponse<any>>("/navigation")
-
-    // Use this if navigation is not revalidated
-
-    // const res = await fetch(`${strapiInternalUrl}/api/navigation`, {
-    //   next: {
-    //     tags: ["navigation"],
-    //   },
-    // })
-
-    // const data = await res.json()
-
-    return data.data
-  } catch (error: any) {
-    handleError(error)
+    return await promise
+  } catch (error) {
+    console.error(error)
+    return null
   }
 }
 
-export async function getLandingPage(): Promise<any> {
-  try {
-    const { data } = await api.get<AxiosResponse<any>>("/landing-page")
+/* --------------------------------- Layout --------------------------------- */
 
-    return data.data
-  } catch (error: any) {
-    handleError(error)
+export const getNavigation = () =>
+  optional(getData("/navigation", { tags: ["navigation"] }))
+
+export const getHotAlert = () =>
+  optional(getData("/hot-alert", { tags: ["hot-alert"] }))
+
+export const getLuckyNumber = () =>
+  optional(getData("/lucky-number", { tags: ["lucky-number"] }))
+
+/* -------------------------------- Articles -------------------------------- */
+
+export interface ArticlesPage {
+  /** The newest article, only returned for the first page. */
+  featured: any | null
+  articles: any[]
+  page: number
+  pageCount: number
+}
+
+/**
+ * The newest article is shown separately ("featured") on the first page,
+ * the regular list starts from the second newest one.
+ */
+export async function getArticles(page = 1): Promise<ArticlesPage> {
+  const isFirstPage = page === 1
+  const start = isFirstPage ? 0 : 1 + (page - 1) * PAGINATION_LIMIT
+  const limit = isFirstPage ? PAGINATION_LIMIT + 1 : PAGINATION_LIMIT
+
+  const json = await strapiFetch<{
+    data: any[]
+    meta: { pagination: { total: number } }
+  }>("/articles", {
+    query: {
+      sort: ["customDate:desc", "publishedAt:desc"],
+      pagination: { start, limit },
+    },
+    tags: ["articles"],
+  })
+
+  const items = json?.data ?? []
+  const total = json?.meta?.pagination?.total ?? 0
+
+  return {
+    featured: isFirstPage ? items[0] ?? null : null,
+    articles: isFirstPage ? items.slice(1) : items,
+    page,
+    pageCount: Math.max(1, Math.ceil((total - 1) / PAGINATION_LIMIT)),
   }
 }
 
-export async function getArticles(page = "1"): Promise<any> {
-  try {
-    const isFirstPage = page === "1"
+export const getArticle = (documentId: string) =>
+  getData(`/articles/${encodeURIComponent(documentId)}`, {
+    tags: ["articles"],
+  })
 
-    const pageSize = isFirstPage ? PAGINATION_LIMIT + 1 : PAGINATION_LIMIT
-    const query = formatedQs({
-      sort: ["customDate:desc"],
-      pagination: { page, pageSize },
-    })
+/* ------------------------------ Substitutions ----------------------------- */
 
-    const { data } = await api.get(`articles?${query}`)
+/** @param date `YYYY-MM-DD` */
+export async function getSubstitutions(date: string) {
+  const json = await strapiFetch<{ data: any[] }>("/substitutions", {
+    query: {
+      filters: { date: { $eq: date } },
+      pagination: { page: 1, pageSize: 1 },
+      sort: ["createdAt:desc"],
+    },
+    tags: ["substitutions"],
+  })
 
-    if (isFirstPage) data.data = data.data.slice(1)
-
-    return data
-  } catch (error: any) {
-    handleError(error)
-  }
+  return json?.data?.[0] ?? null
 }
 
-export async function getArticle(id: string): Promise<any> {
-  try {
-    const { data } = await api.get<AxiosResponse<any>>(`articles/${id}`)
+/* ---------------------------------- Pages --------------------------------- */
 
-    return data
-  } catch (error: any) {
-    handleError(error)
-  }
+export const getLandingPage = () =>
+  getData("/landing-page", { tags: ["landing-page"] })
+
+export async function getPage(slug: string) {
+  const json = await strapiFetch<{ data: any[] }>("/pages", {
+    query: { filters: { slug: { $eq: slug } } },
+    tags: ["pages"],
+  })
+
+  return json?.data?.[0] ?? null
 }
 
-export async function getLatestArticle() {
-  try {
-    const query = formatedQs({
-      sort: ["customDate:desc"],
-      pagination: { pageSize: 1 },
-      populate: {
-        image: { populate: true },
-        createdBy: { populate: true },
-        updatedBy: { populate: true },
-      },
-    })
-    const { data } = await api.get<AxiosResponse<any>>(`articles?${query}`)
-
-    return data.data[0]
-  } catch (error: any) {
-    handleError(error)
-  }
-}
-
-export async function getSubstitutionsPage() {
-  try {
-    const { data } = await api.get<AxiosResponse<any>>("/substitutions-page")
-    return data
-  } catch (error: any) {
-    handleError(error)
-  }
-}
-
-export async function getCoursesPage() {
-  try {
-    const query = formatedQs({
+export const getCoursesPage = () =>
+  getData("/courses-page", {
+    query: {
       populate: {
         seo: { populate: true },
         course_groups: {
           populate: {
-            courses: {
-              populate: {
-                file: { populate: true },
-              },
-            },
+            courses: { populate: { file: { populate: true } } },
           },
         },
       },
-    })
-    const { data } = await api.get<AxiosResponse<any>>(`/courses-page?${query}`)
-    return data.data
-  } catch (error: any) {
-    handleError(error)
-  }
-}
+    },
+    tags: ["courses-page"],
+  })
 
-export async function getSubstitutions(number: number) {
-  try {
-    const query = formatedQs({
-      pagination: { page: number, pageSize: 1 },
-      sort: ["createdAt:desc"],
-    })
-    const { data }: AxiosResponse<any> = await api.get(
-      `/substitutions?${query}`
-    )
+export const getJobs = () => getData("/jobs-page", { tags: ["jobs-page"] })
 
-    return data.data
-  } catch (error: any) {
-    handleError(error)
-  }
-}
+export const getApprenticeships = () =>
+  getData("/apprenticeships-page", { tags: ["apprenticeships-page"] })
 
-export async function getExactSubstitutions(date: string) {
-  try {
-    const query = formatedQs({
-      filters: {
-        date: {
-          $eq: date,
-        },
+export const getBooks = () => getData("/books-page", { tags: ["books-page"] })
+
+export const getTeachers = () =>
+  getData("/teachers-page", { tags: ["teachers-page"] })
+
+export const getRecruitments = () =>
+  getData("/recruitments-page", { tags: ["recruitments-page"] })
+
+export const getParents = () =>
+  getData("/parents-council-page", { tags: ["parents-council-page"] })
+
+export const getAchievements = () =>
+  getData("/achievements-page", { tags: ["achievements-page"] })
+
+export const getDocuments = () =>
+  getData("/documents-page", { tags: ["documents-page"] })
+
+export const getContact = () =>
+  getData("/contact-page", { tags: ["contact-page"] })
+
+export const getGraduates = () =>
+  getData("/graduate-page", { tags: ["graduate-page"] })
+
+export const getImages = () =>
+  strapiFetch<any>("/file-system/docs/gallery", {
+    base: "root",
+    query: { populate: "*" },
+    tags: ["gallery"],
+  })
+
+/* --------------------------------- Sitemap -------------------------------- */
+
+const SITEMAP_PAGE_SIZE = 100
+
+/** Lightweight list of every article (id + dates) for `sitemap.xml`. */
+export async function getArticleSitemapEntries() {
+  const entries: { documentId: string; updatedAt: string }[] = []
+
+  for (let page = 1; ; page++) {
+    const json = await strapiFetch<{
+      data: { documentId: string; updatedAt: string }[]
+      meta: { pagination: { pageCount: number } }
+    }>("/articles", {
+      query: {
+        fields: ["documentId", "updatedAt"],
+        sort: ["customDate:desc"],
+        pagination: { page, pageSize: SITEMAP_PAGE_SIZE },
       },
-      pagination: { page: 1, pageSize: 1 },
-      sort: ["createdAt:desc"],
+      revalidate: 3600,
+      tags: ["articles"],
     })
-    const { data }: AxiosResponse<any> = await api.get(
-      `/substitutions?${query}`
-    )
 
-    return data
-  } catch (error: any) {
-    handleError(error)
+    entries.push(...(json?.data ?? []))
+    if (!json || page >= json.meta.pagination.pageCount) break
   }
+
+  return entries
 }
 
-export async function getJobs() {
-  try {
-    const { data } = await api.get<AxiosResponse<any>>("/jobs-page")
-    return data.data
-  } catch (error: any) {
-    handleError(error)
-  }
-}
+/** Slugs of the pages managed in Strapi (`/[page]`). */
+export async function getPageSitemapEntries() {
+  const json = await strapiFetch<{
+    data: { slug: string; updatedAt: string }[]
+  }>("/pages", {
+    query: {
+      fields: ["slug", "updatedAt"],
+      pagination: { pageSize: SITEMAP_PAGE_SIZE },
+    },
+    revalidate: 3600,
+    tags: ["pages"],
+  })
 
-export async function getApprenticeships() {
-  try {
-    const { data } = await api.get<AxiosResponse<any>>("/apprenticeships-page")
-    return data.data
-  } catch (error: any) {
-    handleError(error)
-  }
-}
-
-export async function getBooks() {
-  try {
-    const { data } = await api.get<AxiosResponse<any>>("/books-page")
-
-    return data.data
-  } catch (error: any) {
-    handleError(error)
-  }
-}
-
-export async function getTeachers() {
-  try {
-    const { data } = await api.get<AxiosResponse<any>>("/teachers-page")
-
-    return data.data
-  } catch (error: any) {
-    handleError(error)
-  }
-}
-
-export async function getRecruitments() {
-  try {
-    const { data } = await api.get<AxiosResponse<any>>("/recruitments-page")
-
-    return data.data
-  } catch (error: any) {
-    handleError(error)
-  }
-}
-
-export async function getPage(page: string) {
-  try {
-    const query = formatedQs({
-      filters: {
-        slug: {
-          $eq: page,
-        },
-      },
-    })
-    const { data } = await api.get<AxiosResponse<any>>(`/pages?${query}`)
-
-    // Error handling has to be done outside this function. Some pages expect different behaviours.
-    // if (data.data.length < 1) throw new AxiosError()
-    return data.data[0]
-  } catch (error: any) {
-    handleError(error)
-  }
-}
-
-export async function getParents() {
-  try {
-    const { data } = await api.get<AxiosResponse<any>>("/parents-council-page")
-
-    return data.data
-  } catch (error: any) {
-    handleError(error)
-  }
-}
-
-export async function getAchievements() {
-  try {
-    const { data } = await api.get<AxiosResponse<any>>("/achievements-page")
-
-    return data.data
-  } catch (error: any) {
-    handleError(error)
-  }
-}
-export async function getDocuments() {
-  try {
-    const { data } = await api.get<AxiosResponse<any>>("/documents-page")
-
-    return data.data
-  } catch (error: any) {
-    console.error(error)
-  }
-}
-
-export async function getImages() {
-  try {
-    const { data } = await backend.get<AxiosResponse<any>>(
-      "/file-system/docs/gallery?populate=*"
-    )
-
-    return data
-  } catch (error: any) {
-    handleError(error)
-  }
-}
-
-export async function getHotAlert() {
-  try {
-    const { data } = await api.get<AxiosResponse<any>>("/hot-alert")
-    return data.data
-  } catch (error: any) {
-    handleError(error)
-  }
-}
-
-export async function getContact() {
-  try {
-    const { data } = await api.get<AxiosResponse<any>>("/contact-page")
-
-    return data.data
-  } catch (error: any) {
-    handleError(error)
-  }
-}
-
-export async function getGraduates() {
-  try {
-    const { data } = await api.get<AxiosResponse<any>>("/graduate-page")
-
-    return data.data
-  } catch (error: any) {
-    handleError(error)
-  }
-}
-
-export async function getLuckyNumber() {
-  try {
-    const { data } = await api.get<AxiosResponse<any>>("/lucky-number")
-
-    return data.data
-  } catch (error: any) {
-    handleError(error)
-  }
-}
-
-function handleError(error: AxiosError) {
-  console.error(error)
+  return json?.data ?? []
 }

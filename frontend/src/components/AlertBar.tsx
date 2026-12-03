@@ -1,71 +1,73 @@
 "use client"
+
 import { X } from "lucide-react"
-import { useEffect, useMemo, useState } from "react"
+import { useState, useSyncExternalStore } from "react"
 
-export default function AlertBar({ data }: { data: any }) {
-  const [isOpen, setIsOpen] = useState(false)
+const STORAGE_KEY = "alertbar_dismissed"
 
-  const updatedAt = useMemo(() => new Date(data?.updatedAt), [data?.updatedAt])
+/**
+ * Site-wide announcement from Strapi (`hot-alert`).
+ * Dismissing it hides this version of the alert – once the alert is edited
+ * in the CMS (`updatedAt` changes) it is shown again.
+ *
+ * The bar is rendered open on the server, because most visitors haven't
+ * dismissed it; hiding it afterwards avoids shifting the whole page down.
+ */
+export default function AlertBar({
+  data,
+}: {
+  data: { alert?: string | null; updatedAt?: string }
+}) {
+  const version = data.updatedAt ?? ""
+  const [dismissedNow, setDismissedNow] = useState(false)
+  // `null` on the server, so the first render always shows the bar.
+  const dismissedVersion = useSyncExternalStore(
+    subscribe,
+    readDismissedVersion,
+    () => null
+  )
 
-  const openAlert = () => {
-    setIsOpen(true)
-    localStorage.setItem("alertbar_closed", "false")
-    localStorage.removeItem("alertbar_closed_at")
-  }
-
-  const closeAlert = () => {
-    setIsOpen(false)
-    localStorage.setItem("alertbar_closed", "true")
-    localStorage.setItem("alertbar_closed_at", Date.now().toString())
-  }
-
-  const getAlertbarStatus = (): boolean => {
-    const item = localStorage.getItem("alertbar_closed")
-    if (item !== "false" && item !== "true") {
-      return false
-    } else {
-      return JSON.parse(item)
+  const dismiss = () => {
+    setDismissedNow(true)
+    try {
+      localStorage.setItem(STORAGE_KEY, version)
+    } catch {
+      // storage unavailable (private mode) – hide it for this visit only
     }
   }
 
-  const getAlertbarClosedAt = (): string | null =>
-    JSON.parse(localStorage.getItem("alertbar_closed_at") ?? "null")
-
-  useEffect(() => {
-    const timeout = setTimeout(() => {
-      const isAlertbarClosed = getAlertbarStatus()
-
-      const alertbarClosedAt = getAlertbarClosedAt()
-
-      if (isAlertbarClosed) {
-        if (
-          alertbarClosedAt !== null &&
-          new Date(alertbarClosedAt) < updatedAt
-        ) {
-          openAlert()
-        }
-      } else {
-        openAlert()
-      }
-    }, 0)
-
-    return () => clearTimeout(timeout)
-  }, [updatedAt])
-
-  if (!data.alert) return null
+  if (!data.alert || dismissedNow || dismissedVersion === version) return null
 
   return (
     <div
-      data-isopen={isOpen}
-      className={`relative -top-1 -mb-1 flex h-fit w-full items-center justify-between bg-foreground py-2  text-secondary transition-all data-[isopen=false]:invisible data-[isopen=false]:h-0 data-[isopen=false]:animate-bar-up data-[isopen=false]:py-0`}
+      role="status"
+      className="relative flex w-full items-center justify-between bg-foreground py-2 text-secondary"
     >
-      <p className="flex w-full justify-center gap-2 overflow-hidden truncate whitespace-nowrap text-pretty px-2 text-xs text-background sm:px-4 sm:text-sm md:text-base">
-        {/* <span className="font-semibold">Alert: </span> */}
-        {data?.alert ?? ""}
+      <p className="w-full truncate px-2 text-center text-xs text-background sm:px-4 sm:text-sm md:text-base">
+        {data.alert}
       </p>
-      <span className="flex justify-end px-2 sm:px-4">
-        <X onClick={closeAlert} className="cursor-pointer stroke-background" />
-      </span>
+      <button
+        type="button"
+        onClick={dismiss}
+        aria-label="Zamknij komunikat"
+        className="mx-2 flex shrink-0 cursor-pointer rounded-sm sm:mx-4"
+      >
+        <X className="stroke-background" />
+      </button>
     </div>
   )
+}
+
+function readDismissedVersion() {
+  try {
+    return localStorage.getItem(STORAGE_KEY)
+  } catch {
+    return null
+  }
+}
+
+/** Keeps several open tabs in sync. */
+function subscribe(onChange: () => void) {
+  window.addEventListener("storage", onChange)
+  return () => window.removeEventListener("storage", onChange)
 }

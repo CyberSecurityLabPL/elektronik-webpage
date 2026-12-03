@@ -13,8 +13,7 @@ import { getContact } from "@/lib/api"
 import { LucideProps, Mail, MapPin, Phone, School } from "lucide-react"
 import type { Metadata } from "next"
 import Link from "next/link"
-
-export const dynamic = "force-dynamic"
+import { notFound } from "next/navigation"
 
 export const metadata: Metadata = {
   title: "Elektronik - Kontakt",
@@ -32,11 +31,17 @@ export const metadata: Metadata = {
   ],
 }
 
-export default async function page() {
+const FALLBACK_EMAIL = "sekretariat@zseis.zgora.pl"
+
+export default async function Page() {
   const data = await getContact()
 
+  if (!data) notFound()
+
+  const email = data.email || FALLBACK_EMAIL
+
   return (
-    <div className="flex w-full flex-col  items-center ">
+    <div className="flex w-full flex-col items-center">
       <Header
         title={"Kontakt"}
         subtitle={
@@ -59,7 +64,7 @@ export default async function page() {
               <InfoLabel
                 icon={School}
                 title="Nazwa szkoły"
-                text='Centrum Kształcenia Zawodowego i Ustawicznego "Elektronik" w Zielonej Górze'
+                text="Centrum Kształcenia Zawodowego i Ustawicznego „Elektronik” w Zielonej Górze"
               />
               <InfoLabel
                 icon={Phone}
@@ -70,18 +75,18 @@ export default async function page() {
               <InfoLabel
                 icon={Mail}
                 title="E-mail"
-                text={data.email}
-                href={`mailto:${data.email}`}
+                text={email}
+                href={`mailto:${email}`}
               />
               <InfoLabel
                 icon={MapPin}
                 title="Adres"
                 text={data.address}
                 href="https://maps.app.goo.gl/8jpAnoftNGedyz747"
-                target="_blank"
+                external
               />
             </div>
-            <ContactForm className=" space-y-4 md:-order-1" />
+            <ContactForm email={email} className="space-y-4 md:-order-1" />
           </CardContent>
         </Card>
       </PageEnterAnimation>
@@ -94,26 +99,40 @@ function InfoLabel({
   title,
   text,
   href,
-  target,
+  external = false,
 }: {
   icon: React.FC<LucideProps>
   title: string
   text: string
   href?: string
-  target?: string
+  external?: boolean
 }) {
-  return (
-    <Link
-      draggable={false}
-      href={href ?? "#"}
-      target={target}
-      className="flex w-full items-center justify-start gap-4 rounded-lg p-2 transition-colors hover:bg-secondary hover:hc:bg-background-muted hover:hc:text-muted-foreground"
-    >
+  const content = (
+    <>
       <IconComponent icon={icon} color="blue" IsCircle={true} />
-      <div className="flex flex-col ">
+      <div className="flex flex-col">
         <span className="font-semibold">{title}</span>
         <span className="text-sm font-medium text-slate-500">{text}</span>
       </div>
+    </>
+  )
+
+  if (!href) {
+    return (
+      <div className="flex w-full items-center justify-start gap-4 rounded-lg p-2">
+        {content}
+      </div>
+    )
+  }
+
+  return (
+    <Link
+      draggable={false}
+      href={href}
+      {...(external && { target: "_blank", rel: "noopener noreferrer" })}
+      className="flex w-full items-center justify-start gap-4 rounded-lg p-2 transition-colors hover:bg-secondary hover:hc:bg-background-muted hover:hc:text-muted-foreground"
+    >
+      {content}
     </Link>
   )
 }

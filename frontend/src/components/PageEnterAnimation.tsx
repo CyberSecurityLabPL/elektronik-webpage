@@ -1,6 +1,7 @@
-import { MotionDiv } from "@/lib/motion"
+import { cn } from "@/lib/utils"
 import { ReactNode } from "react"
 
+/** Fades the page content in. Pure CSS, so it works in server components. */
 const PageEnterAnimation = ({
   children,
   className,
@@ -8,14 +9,14 @@ const PageEnterAnimation = ({
   children: ReactNode
   className?: string
 }) => (
-  <MotionDiv
-    initial={{ opacity: 0 }}
-    animate={{ opacity: 1 }}
-    transition={{ delay: 0.5, duration: 0.25, ease: "circOut" }}
-    className={className}
+  <div
+    className={cn(
+      "animate-in fade-in fill-mode-both delay-200 duration-300 ease-out motion-reduce:animate-none",
+      className
+    )}
   >
     {children}
-  </MotionDiv>
+  </div>
 )
 
 export default PageEnterAnimation

@@ -13,75 +13,49 @@ import {
   DrawerTitle,
   DrawerTrigger,
 } from "@/components/ui/drawer"
+import type { NavLink, SiteNavigation } from "@/lib/navigation"
 import { cn } from "@/lib/utils"
-import { motion } from "framer-motion"
 import { ExternalLink, Menu } from "lucide-react"
 import Link from "next/link"
 import { ReactNode } from "react"
 import { Button } from "./ui/button"
 
 export default function MobileNavigation({
-  navItems,
-  additionalLinks,
-}: {
-  navItems: any
-  additionalLinks: any
-}) {
+  groups,
+  timetable,
+  gradebook,
+}: Pick<SiteNavigation, "groups" | "timetable" | "gradebook">) {
   return (
     <Drawer>
       <DrawerTrigger asChild>
-        <motion.div
-          whileHover={{
-            scale: 1,
-            transition: { duration: 1 },
-          }}
-          whileTap={{ scale: 0.7 }}
+        <button
+          type="button"
+          aria-label="Otwórz menu"
+          className="rounded-xl p-1 transition-transform active:scale-75"
         >
           <Menu className="h-8 w-8" />
-        </motion.div>
+        </button>
       </DrawerTrigger>
       <DrawerContent className="drawer-content z-101 h-[85%] bg-slate-100 hc:border-none hc:bg-background-muted">
-        <DrawerTitle className="hidden" />
+        <DrawerTitle className="sr-only">Menu</DrawerTitle>
         <div className="scroll-overflow flex h-full w-full flex-col items-center gap-2 overflow-x-hidden overflow-y-scroll rounded-3xl p-4">
-          {navItems?.map((group: any, index: number) => (
-            <LinkPanel
-              key={index + group.name + "asdasasdasd" + index}
-              title={group.name}
-            >
-              {group.name.toLowerCase() == "o szkole" ? (
-                <LinkItem
-                  key={"item-1"}
-                  name="Aktualności"
-                  href="/aktualnosci"
-                  isFeatured={false}
-                />
-              ) : null}
-              {group.links?.map((item: any) => (
-                <LinkItem
-                  key={item.name + "asdas"}
-                  name={item.name}
-                  href={item.isExternal ? item.href : `/${item.href}`}
-                  isFeatured={item.isFeatured}
-                  isExternal={item.isExternal}
-                />
+          {groups.map((group) => (
+            <LinkPanel key={group.name} title={group.name}>
+              {group.links.map((link) => (
+                <LinkItem key={link.href} link={link} />
               ))}
             </LinkPanel>
           ))}
         </div>
-        {/* </div> */}
         <DrawerFooter className="flex items-center justify-center gap-2 text-lg shadow-[0_-12px_40px] shadow-slate-100 hc:shadow-none">
           <DrawerClose asChild>
             <Button
-              variant={"secondary"}
+              variant="secondary"
               asChild
               className="w-full rounded-xl bg-white text-2xl font-semibold text-foreground"
             >
-              <Link
-                href={additionalLinks?.timetable.link}
-                className="py-6"
-                prefetch={false}
-              >
-                Plan Lekcji
+              <Link href={timetable.link} className="py-6" prefetch={false}>
+                {timetable.title}
               </Link>
             </Button>
           </DrawerClose>
@@ -90,8 +64,15 @@ export default function MobileNavigation({
               asChild
               className="w-full rounded-xl text-2xl font-semibold"
             >
-              <Link href={additionalLinks?.gradebook.link} className="py-6">
-                E-dziennik
+              <Link
+                href={gradebook.link}
+                className="py-6"
+                {...(gradebook.isExternal && {
+                  target: "_blank",
+                  rel: "noopener noreferrer",
+                })}
+              >
+                {gradebook.title}
               </Link>
             </Button>
           </DrawerClose>
@@ -133,36 +114,27 @@ function LinkPanel({
   )
 }
 
-//components for main panel
-function LinkItem({
-  name,
-  href,
-  isFeatured,
-  isExternal,
-}: {
-  name: string
-  href: string
-  isFeatured: boolean
-  isExternal?: boolean
-}) {
+function LinkItem({ link }: { link: NavLink }) {
   return (
     <DrawerClose asChild>
       <Link
         className="hc:bg-background-muted! flex items-center justify-between gap-2 rounded-3xl bg-accent/50 px-4 py-2 text-left text-lg font-medium text-slate-600 active:bg-slate-100 hc:text-muted-foreground active:hc:bg-background-accent md:text-center"
-        href={href}
+        href={link.href}
+        {...(link.isExternal && {
+          target: "_blank",
+          rel: "noopener noreferrer",
+        })}
       >
-        {name}
+        {link.name}
         <div className="flex gap-4">
-          {isFeatured ? (
+          {link.isFeatured && (
             <div className="rounded-3xl border border-primary/90 bg-primary/80 px-2 text-[10px] text-white hc:text-black">
               Nowe
             </div>
-          ) : null}
-          {isExternal ? (
-            <div className="">
-              <ExternalLink className="h-6 w-6 text-foreground" />
-            </div>
-          ) : null}
+          )}
+          {link.isExternal && (
+            <ExternalLink className="h-6 w-6 text-foreground" />
+          )}
         </div>
       </Link>
     </DrawerClose>

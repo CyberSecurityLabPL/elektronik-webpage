@@ -1,21 +1,31 @@
+"use client"
+
+import { Contrast, Sun } from "lucide-react"
 import { useTheme } from "next-themes"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./dropdown-menu"
 import { Button } from "./button"
-import { Moon, Sun } from "lucide-react"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "./dropdown-menu"
 
 export function ChangeThemeButton() {
-  const { setTheme, theme } = useTheme()
+  const { setTheme } = useTheme()
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="outline" size="icon">
-          <Sun className="h-[1.2rem] w-[1.2rem] rotate-0 scale-100 transition-all" />
-          <Moon className="absolute h-[1.2rem] w-[1.2rem] rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
+          <Sun className="h-[1.2rem] w-[1.2rem] hc:hidden" />
+          <Contrast className="hidden h-[1.2rem] w-[1.2rem] hc:block" />
           <span className="sr-only">Zmień motyw</span>
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="bg-background text-foreground">
+      <DropdownMenuContent
+        align="end"
+        className="bg-background text-foreground"
+      >
         <DropdownMenuItem onClick={() => setTheme("light")}>
           Jasny
         </DropdownMenuItem>
