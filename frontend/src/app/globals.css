@@ -46,8 +46,6 @@
   html,
   body {
     --scroll-border: 99px;
-    --scroll-color: hsl(var(--scroll-color));
-    /* overflow-x: hidden; */
     scroll-behavior: smooth;
     -webkit-font-smoothing: antialiased;
   }
@@ -63,26 +61,7 @@
     border-color: rgb(49, 49, 241) !important;
   }
 
-  .shadow-mask {
-    filter: drop-shadow(0 25px 25px rgba(0, 0, 0, 0.25));
-  }
-  .growAnim {
-    transition: transform 0.2s;
-  }
-
-  .growAnim:hover {
-    transform: scale(1.1);
-  }
-
-  .growAnim:active {
-    transform: scale(0.9);
-  }
-
-  .drawer-content ::-webkit-scrollbar-thumb {
-    border-radius: 10px;
-    background-color: #cbd5e1;
-  }
-
+  /* Scrollable areas inside the page (the page scrollbar itself is themed below) */
   div ::-webkit-scrollbar-thumb {
     border-radius: 10px;
     background-color: #cbd5e1;
@@ -93,7 +72,7 @@
   }
 
   .page-padding {
-    @apply px-0 xs:px-2 md:px-8 lg:px-16;
+    @apply xs:px-2 px-0 md:px-8 lg:px-16;
   }
 
   .prose td {
@@ -121,12 +100,6 @@
 }
 
 @layer utilities {
-  .timetable-body {
-    display: grid;
-    grid-template-columns: 1 1fr;
-    grid-template-rows: 10 1fr;
-  }
-
   div[cmdk-list]::-webkit-scrollbar-track {
     background: none;
   }
@@ -160,15 +133,15 @@
     --svg-secondary: #032666;
 
     --background: 0 0% 100%;
-    --background-accent: 0, 0%, 96%;
-    --background-muted: 0, 0%, 96%;
-    --foreground: 217, 33%, 17%;
+    --background-accent: 0 0% 96%;
+    --background-muted: 0 0% 96%;
+    --foreground: 217 33% 17%;
 
     --card: 0 0% 100%;
-    --card-foreground: 217, 33%, 17%;
+    --card-foreground: 217 33% 17%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 217, 33%, 17%;
+    --popover-foreground: 217 33% 17%;
 
     --primary: 233 97% 60%;
     --primary-foreground: 219 94% 21%;
@@ -187,7 +160,7 @@
 
     --border: 214.3 31.8% 91.4%;
     --input: 214.3 31.8% 91.4%;
-    --ring: 217, 33%, 17%;
+    --ring: 217 33% 17%;
 
     --radius: 0.5rem;
   }
@@ -203,34 +176,34 @@
     --svg-secondary: white;
 
     --background: 0 0% 0%;
-    --background-accent: 180, 1%, 15%;
-    --background-muted: 0, 0%, 12%;
-    --foreground: 0 0 100%;
+    --background-accent: 180 1% 15%;
+    --background-muted: 0 0% 12%;
+    --foreground: 0 0% 100%;
 
     --card: 0 0% 0%;
-    --card-foreground: 0 0 100;
+    --card-foreground: 0 0% 100%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 217, 33%, 17%;
+    --popover-foreground: 217 33% 17%;
 
     --primary: 175 100% 50%;
-    --primary-foreground: 0 0 100%;
+    --primary-foreground: 0 0% 100%;
 
     --secondary: 210 40% 96.1%;
-    --secondary-foreground: 0 0 100;
+    --secondary-foreground: 0 0% 100%;
 
     --muted: 210 40% 96.1%;
-    --muted-foreground: 0 0 80%;
+    --muted-foreground: 0 0% 80%;
 
-    --accent: 0, 0%, 20%;
-    --accent-foreground: 0 0 100%;
+    --accent: 0 0% 20%;
+    --accent-foreground: 0 0% 100%;
 
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 210 40% 98%;
 
     --border: 214.3 31.8% 91.4%;
     --input: 214.3 31.8% 91.4%;
-    --ring: 217, 33%, 17%;
+    --ring: 217 33% 17%;
 
     --radius: 0.5rem;
   }

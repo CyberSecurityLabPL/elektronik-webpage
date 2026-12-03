@@ -1,4 +1,3 @@
-import { getImage } from "@/lib/utils"
 import Image from "next/image"
 import { cn } from "@/lib/utils"
 
@@ -22,8 +21,8 @@ export default function WorkerCard({
       <div className="aspect-3/4 relative w-full">
         <Image
           className="rounded-xl object-cover"
-          alt={`${name} img`}
-          src={src.startsWith("/default/") ? src : getImage(src)}
+          alt={name}
+          src={src}
           fill
           sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
         />

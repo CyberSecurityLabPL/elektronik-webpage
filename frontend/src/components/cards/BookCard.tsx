@@ -23,9 +23,9 @@ export default function BookCard({
   url: string
 }) {
   return (
-    <Card className="relative flex w-fit p-3 shadow-xs">
+    <Card className="shadow-xs relative flex w-fit p-3">
       <div className="flex h-full items-center">
-        <div className="relative flex aspect-8/12 w-20 items-center justify-center sm:w-32 ">
+        <div className="aspect-8/12 relative flex w-20 items-center justify-center sm:w-32">
           <Image
             alt={`${title} img`}
             src={src}
@@ -35,13 +35,13 @@ export default function BookCard({
         </div>
       </div>
 
-      <div className="flex h-full w-52 flex-col justify-between lg:w-76">
+      <div className="lg:w-76 flex h-full w-52 flex-col justify-between">
         <CardHeader className="py-0 lg:pb-2">
           <CardTitle className="text-lg font-semibold text-foreground lg:text-2xl">
             {subject}
           </CardTitle>
         </CardHeader>
-        <CardContent className="flex flex-col gap-2  text-xs text-foreground  lg:text-sm">
+        <CardContent className="flex flex-col gap-2 text-xs text-foreground lg:text-sm">
           <div>
             <p className="font-light">Tytuł: </p>
             <p className="mb-1 font-medium">{title}</p>
@@ -51,7 +51,7 @@ export default function BookCard({
             <p className="font-medium">{dist ?? "Nieznane"}</p>
           </div>
         </CardContent>
-        <CardFooter className=" justify-center py-0">
+        <CardFooter className="justify-center py-0">
           <Button
             className="px-3 py-0 text-xs sm:px-4 sm:py-2 lg:text-sm"
             asChild

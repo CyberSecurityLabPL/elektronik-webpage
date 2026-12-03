@@ -1,4 +1,4 @@
-import FileCard from "@/components/cards/FIleCard"
+import FileCard from "@/components/cards/FileCard"
 import Header from "@/components/Header"
 import PageEnterAnimation from "@/components/PageEnterAnimation"
 import { getDocuments } from "@/lib/api"

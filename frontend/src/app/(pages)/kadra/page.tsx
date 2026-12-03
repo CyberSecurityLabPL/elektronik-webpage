@@ -3,6 +3,7 @@ import PageEnterAnimation from "@/components/PageEnterAnimation"
 import WorkerCard from "@/components/cards/WorkerCard"
 import { getTeachers } from "@/lib/api"
 import { cmsMetadata } from "@/lib/metadata"
+import { getImage } from "@/lib/utils"
 import { notFound } from "next/navigation"
 import {
   Accordion,
@@ -47,7 +48,10 @@ export default async function Page() {
                     key={teacher.fullname}
                     name={teacher.fullname}
                     titles={teacher.titles}
-                    src={teacher.image?.url ?? "/default/avatarMale.svg"}
+                    src={getImage(
+                      teacher.image?.url,
+                      "/default/avatarMale.svg"
+                    )}
                     position={teacher.position}
                     description={teacher.description}
                     className="w-full max-w-[280px]"

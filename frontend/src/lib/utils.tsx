@@ -203,6 +203,11 @@ export function formatDateYear(date?: string) {
   return `${p.day}/${p.month}/${p.year}`
 }
 
+/** `dd.MM.yyyy` */
+export function formatDateDots(date?: string) {
+  return formatDateYear(date).replaceAll("/", ".")
+}
+
 /** `yyyy-MM-dd` – the format Strapi uses for `date` fields. */
 export function formatStrapiDate(date?: string | Date) {
   const p = formatParts(date, {
@@ -219,13 +224,12 @@ export function formatDateMonth(date?: string) {
   return `${p.day}/${p.month}`
 }
 
-/** `01 grudnia 2026` */
-export function formatDayMonthYear(date?: string | number) {
-  const p = formatParts(date, {
-    day: "2-digit",
-    month: "long",
-    year: "numeric",
-  })
+/** `01 grudnia 2026` (or `01 gru 2026` with `month: "short"`) */
+export function formatDayMonthYear(
+  date?: string | number,
+  month: "long" | "short" = "long"
+) {
+  const p = formatParts(date, { day: "2-digit", month, year: "numeric" })
   return `${p.day} ${p.month} ${p.year}`
 }
 

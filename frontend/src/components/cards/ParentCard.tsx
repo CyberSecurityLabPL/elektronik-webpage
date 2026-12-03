@@ -5,7 +5,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { getImage } from "@/lib/utils"
 import Image from "next/image"
 
 export default function ParentCard({
@@ -20,12 +19,13 @@ export default function ParentCard({
   description: string
 }) {
   return (
-    <Card className=" flex h-64 shadow-xs sm:w-lg">
+    <Card className="shadow-xs sm:w-lg flex h-64">
       <div className="relative hidden h-full w-1/3 sm:block">
         <Image
-          className="rounded-l-md "
-          alt={`${name} img`}
-          src={src.startsWith("/default/") ? src : getImage(src)}
+          className="rounded-l-md"
+          alt={name}
+          src={src}
+          sizes="171px"
           fill
         />
       </div>

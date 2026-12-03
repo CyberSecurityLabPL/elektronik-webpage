@@ -3,7 +3,7 @@ import PageEnterAnimation from "@/components/PageEnterAnimation"
 import ParentCard from "@/components/cards/ParentCard"
 import { buttonVariants } from "@/components/ui/button"
 import { getParents } from "@/lib/api"
-import { cn } from "@/lib/utils"
+import { cn, getImage } from "@/lib/utils"
 import { cmsMetadata } from "@/lib/metadata"
 import { notFound } from "next/navigation"
 import Link from "next/link"
@@ -38,7 +38,7 @@ export default async function Page() {
             <ParentCard
               key={item.fullname}
               name={item.fullname}
-              src={item.image?.url ?? "/default/avatarFemale.svg"}
+              src={getImage(item.image?.url, "/default/avatarFemale.svg")}
               position={item.position}
               description={item.description}
             />

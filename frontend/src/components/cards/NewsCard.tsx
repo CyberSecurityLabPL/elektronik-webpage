@@ -1,10 +1,7 @@
-"use client"
-import { cn, getImage } from "@/lib/utils"
-import { format } from "date-fns"
-import { pl } from "date-fns/locale/pl"
+import { cn, formatDayMonthYear, getImage } from "@/lib/utils"
 import Image from "next/image"
 import Link from "next/link"
-import { motion } from "framer-motion"
+
 interface NewsCardProps {
   src?: string
   date: string
@@ -27,20 +24,11 @@ export default function NewsCard({
   const isFeatured = variant === "featured"
 
   return (
-    <motion.div
-      whileHover={{ scale: 1.03 }}
-      whileTap={{ scale: 0.95 }}
-      transition={{ duration: 0.3 }}
-      className={cn(
-        "h-full w-full overflow-hidden rounded-3xl border",
-        isFeatured ? "" : "w-full"
-      )}
-    >
+    <div className="h-full w-full overflow-hidden rounded-3xl border transition-transform duration-300 hover:scale-[1.03] active:scale-95 motion-reduce:transform-none">
       <Link
         href={link}
-        passHref
         className={cn(
-          "relative flex h-full w-full min-w-64 flex-col items-center gap-4 bg-background transition-colors hover:bg-background-muted xs:rounded-3xl md:items-start md:gap-2",
+          "xs:rounded-3xl relative flex h-full w-full min-w-64 flex-col items-center gap-4 bg-background transition-colors hover:bg-background-muted md:items-start md:gap-2",
           {
             "h-full w-full max-w-full flex-col shadow-lg shadow-slate-400/25 transition-shadow duration-300 hover:shadow-xl hover:shadow-slate-400/50 md:col-span-2 md:flex-row md:gap-12 lg:col-span-3":
               isFeatured,
@@ -57,8 +45,14 @@ export default function NewsCard({
         >
           <Image
             src={getImage(src, "/default/article.svg")}
-            alt="Miniaturka artykułu"
+            alt=""
             fill
+            sizes={
+              isFeatured
+                ? "(min-width: 768px) 60vw, 100vw"
+                : "(min-width: 1024px) 33vw, (min-width: 768px) 50vw, 100vw"
+            }
+            priority={isFeatured}
             className="object-contain"
           />
         </div>
@@ -71,11 +65,12 @@ export default function NewsCard({
           )}
         >
           {/* DATE */}
-          <span className="prose-sm self-start text-xs font-semibold text-zinc-400 md:text-sm">
-            {format(new Date(date), "dd MMM yyyy", {
-              locale: pl,
-            })}
-          </span>
+          <time
+            dateTime={date}
+            className="prose-sm self-start text-xs font-semibold text-zinc-400 md:text-sm"
+          >
+            {formatDayMonthYear(date, "short")}
+          </time>
 
           {/* TITLE */}
           <h3
@@ -101,6 +96,6 @@ export default function NewsCard({
           </div>
         </div>
       </Link>
-    </motion.div>
+    </div>
   )
 }

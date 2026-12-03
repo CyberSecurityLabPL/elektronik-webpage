@@ -1,4 +1,4 @@
-import CourseCard from "@/components/cards/CourseCard"
+import FileCard from "@/components/cards/FileCard"
 import Header from "@/components/Header"
 import PageEnterAnimation from "@/components/PageEnterAnimation"
 import { Separator } from "@/components/ui/separator"
@@ -50,7 +50,7 @@ function CourseGroup({ title, cards }: { title: string; cards: any }) {
           cards
             .filter((card: any) => card.file?.url)
             .map((card: any) => (
-              <CourseCard
+              <FileCard
                 key={card.name}
                 name={card.name}
                 fileType={card.file.ext}
