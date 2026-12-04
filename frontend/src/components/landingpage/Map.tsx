@@ -2,7 +2,7 @@
 
 import type { MapBlock } from "@/lib/strapi-types"
 import { mapExtras } from "@/content/landing"
-import { motion } from "framer-motion"
+import { m } from "framer-motion"
 import { Bus, Mail, MapPin, Navigation, Phone, TrainFront } from "lucide-react"
 import Link from "next/link"
 import GoogleMaps from "../maps/GoogleMaps"
@@ -46,7 +46,7 @@ export default function Map({ data }: { data?: MapBlock | null }) {
       <div className="-mt-px bg-[var(--landing-blue)] text-white">
         <div className="mx-auto grid w-full max-w-6xl items-center gap-10 px-5 py-10 sm:px-8 lg:grid-cols-12 lg:gap-14 lg:py-14">
           {/* Map */}
-          <motion.div
+          <m.div
             initial={{ opacity: 0, y: 30 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, margin: "-80px" }}
@@ -54,10 +54,10 @@ export default function Map({ data }: { data?: MapBlock | null }) {
             className="order-2 h-[320px] overflow-hidden rounded-3xl bg-white p-1.5 shadow-[0_30px_60px_-25px_rgba(0,0,0,0.45)] hc:bg-background-muted sm:h-[400px] lg:order-1 lg:col-span-7 lg:h-[460px]"
           >
             <GoogleMaps className="rounded-[1.25rem] p-0" />
-          </motion.div>
+          </m.div>
 
           {/* Info */}
-          <motion.div
+          <m.div
             initial={{ opacity: 0, y: 30 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, margin: "-80px" }}
@@ -121,7 +121,7 @@ export default function Map({ data }: { data?: MapBlock | null }) {
               <Navigation className="h-4 w-4" />
               Wyznacz trasę
             </Link>
-          </motion.div>
+          </m.div>
         </div>
       </div>
       <Skyline flip className="-mt-px" />

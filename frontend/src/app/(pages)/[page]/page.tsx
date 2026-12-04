@@ -2,7 +2,7 @@ import Header from "@/components/Header"
 import PageEnterAnimation from "@/components/PageEnterAnimation"
 import { getPage } from "@/lib/api"
 import { seoToMetadata } from "@/lib/metadata"
-import { renderMarkdown } from "@/lib/utils"
+import { renderMarkdown } from "@/lib/markdown"
 import { Metadata } from "next"
 import { notFound } from "next/navigation"
 

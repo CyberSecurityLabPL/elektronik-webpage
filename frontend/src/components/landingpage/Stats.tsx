@@ -1,6 +1,6 @@
 "use client"
 import { stats } from "@/content/landing"
-import { animate, motion, useInView, useReducedMotion } from "framer-motion"
+import { animate, m, useInView, useReducedMotion } from "framer-motion"
 import { useEffect, useRef, useState } from "react"
 import { Skyline, Wave } from "./shared/Shapes"
 
@@ -10,7 +10,7 @@ export default function Stats() {
       <Wave mirror />
       <div className="-mt-px bg-[var(--landing-blue)] text-white">
         <div className="mx-auto w-full max-w-5xl px-5 pb-10 pt-8 text-center sm:px-8 lg:pb-14">
-          <motion.h2
+          <m.h2
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, margin: "-80px" }}
@@ -20,11 +20,11 @@ export default function Stats() {
             <span className="text-white/75">{stats.titleLead}</span>
             <br />
             <span className="mt-1 inline-block">{stats.titleHighlight}</span>
-          </motion.h2>
+          </m.h2>
 
           <dl className="mt-12 grid grid-cols-1 gap-10 sm:grid-cols-3 sm:gap-6 lg:mt-16">
             {stats.items.map((item, i) => (
-              <motion.div
+              <m.div
                 key={item.label}
                 initial={{ opacity: 0, y: 20 }}
                 whileInView={{ opacity: 1, y: 0 }}
@@ -37,7 +37,7 @@ export default function Stats() {
                   <Counter value={item.value} />
                   {item.suffix}
                 </dd>
-              </motion.div>
+              </m.div>
             ))}
           </dl>
         </div>

@@ -1,7 +1,7 @@
 "use client"
 import { appPromo, type LandingImage as LandingImageType } from "@/content/landing"
 import { cn } from "@/lib/utils"
-import { motion } from "framer-motion"
+import { m } from "framer-motion"
 import { CalendarDays, CheckCircle2, Home, QrCode, Table2, Bell } from "lucide-react"
 import Link from "next/link"
 import LandingImage from "./shared/LandingImage"
@@ -27,7 +27,7 @@ export default function AppPromo() {
 
         <div className="relative mx-auto grid w-full max-w-6xl items-center gap-12 px-5 py-10 sm:px-8 lg:grid-cols-12 lg:gap-8 lg:py-14">
           {/* Phones */}
-          <motion.div
+          <m.div
             initial={{ opacity: 0, x: -40 }}
             whileInView={{ opacity: 1, x: 0 }}
             viewport={{ once: true, margin: "-100px" }}
@@ -63,10 +63,10 @@ export default function AppPromo() {
               />
             </div>
             <SwooshArrow className="absolute -right-2 bottom-16 hidden w-28 text-white transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover:translate-x-3 motion-safe:group-hover:-rotate-6 lg:block xl:-right-6" />
-          </motion.div>
+          </m.div>
 
           {/* Copy */}
-          <motion.div
+          <m.div
             initial={{ opacity: 0, y: 30 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, margin: "-100px" }}
@@ -123,7 +123,7 @@ export default function AppPromo() {
                 </p>
               </div>
             </div>
-          </motion.div>
+          </m.div>
         </div>
       </div>
       <Wave flip mirror className="-mt-px" />

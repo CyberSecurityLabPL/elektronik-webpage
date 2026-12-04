@@ -4,14 +4,14 @@ import { Separator } from "@/components/ui/separator"
 import { getArticle } from "@/lib/api"
 import { DEFAULT_OG_IMAGE, SITE_NAME, seoToMetadata } from "@/lib/metadata"
 import {
+  ARTICLE_AUTHOR,
   calcTimeDifference,
   formatDate,
   getDate,
   getImage,
   markdownToPlainText,
-  renderMarkdown,
 } from "@/lib/utils"
-import { ARTICLE_AUTHOR } from "@/lib/utils"
+import { renderMarkdown } from "@/lib/markdown"
 import { CalendarPlus, LucideIcon, PencilLine, User } from "lucide-react"
 import { Metadata } from "next"
 import Image from "next/image"

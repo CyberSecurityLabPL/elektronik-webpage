@@ -1,6 +1,6 @@
 "use client"
 
-import { motion } from "framer-motion"
+import { m } from "framer-motion"
 import Image from "next/image"
 import Link from "next/link"
 import { sponsors } from "@/content/sponsors"
@@ -9,7 +9,7 @@ export default function SponsorCarousel() {
   return (
     <div className="relative flex h-full w-full gap-2 overflow-hidden sm:gap-4">
       <div className="relative flex h-full w-1/2 flex-col overflow-hidden">
-        <motion.div
+        <m.div
           animate={{
             y: ["-50%", "0%"],
           }}
@@ -23,11 +23,11 @@ export default function SponsorCarousel() {
         >
           <SponsorGroup />
           <SponsorGroup ariaHidden />
-        </motion.div>
+        </m.div>
       </div>
 
       <div className="relative flex h-full w-1/2 flex-col overflow-hidden">
-        <motion.div
+        <m.div
           animate={{
             y: ["0%", "-50%"],
           }}
@@ -41,7 +41,7 @@ export default function SponsorCarousel() {
         >
           <SponsorGroup />
           <SponsorGroup ariaHidden />
-        </motion.div>
+        </m.div>
       </div>
     </div>
   )

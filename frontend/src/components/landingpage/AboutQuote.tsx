@@ -1,7 +1,7 @@
 "use client"
 import { aboutQuote } from "@/content/landing"
 import { cn } from "@/lib/utils"
-import { motion } from "framer-motion"
+import { m } from "framer-motion"
 import { ArrowRight } from "lucide-react"
 import Link from "next/link"
 import { buttonVariants } from "../ui/button"
@@ -22,7 +22,7 @@ export default function AboutQuote() {
       />
 
       <div className="mx-auto grid w-full max-w-5xl items-center gap-12 px-5 sm:px-8 md:grid-cols-12 md:gap-10 lg:gap-16">
-        <motion.div
+        <m.div
           initial={{ opacity: 0, x: -30 }}
           whileInView={{ opacity: 1, x: 0 }}
           viewport={{ once: true, margin: "-80px" }}
@@ -32,9 +32,9 @@ export default function AboutQuote() {
           <div className="relative aspect-[4/3] overflow-hidden md:aspect-[4/5] rounded-2xl border-b-[6px] border-primary bg-slate-100 shadow-[0_30px_60px_-30px_rgba(53,77,252,0.55)] hc:bg-background-muted">
             <LandingImage image={c.image} sizes="(min-width: 768px) 40vw, 90vw" />
           </div>
-        </motion.div>
+        </m.div>
 
-        <motion.div
+        <m.div
           initial={{ opacity: 0, y: 30 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, margin: "-80px" }}
@@ -65,7 +65,7 @@ export default function AboutQuote() {
               <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
             </Link>
           )}
-        </motion.div>
+        </m.div>
       </div>
     </section>
   )

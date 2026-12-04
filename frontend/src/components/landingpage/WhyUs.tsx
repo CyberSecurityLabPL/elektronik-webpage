@@ -1,7 +1,7 @@
 "use client"
 import { whyUs, type WhyUsTab } from "@/content/landing"
 import { cn } from "@/lib/utils"
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion"
+import { AnimatePresence, LazyMotion, m, useReducedMotion } from "framer-motion"
 import { ArrowRight } from "lucide-react"
 import Link from "next/link"
 import { useEffect, useId, useRef, useState } from "react"
@@ -15,6 +15,9 @@ import {
 import LandingImage from "./shared/LandingImage"
 
 const SWIPE_THRESHOLD = 60
+
+const loadMaxFeatures = () =>
+  import("@/lib/motion-features-max").then((mod) => mod.default)
 
 export default function WhyUs() {
   const { tabs, title, highlight, sectionId } = whyUs
@@ -58,113 +61,116 @@ export default function WhyUs() {
   const [before, after] = title.split(highlight)
 
   return (
-    <section
-      id={sectionId}
-      className="relative w-full scroll-mt-24 overflow-hidden py-16 sm:py-24 lg:py-28"
-    >
-      <DashedCurve className="absolute inset-x-0 top-[40%] -z-10 hidden h-64 w-full text-slate-200 hc:hidden md:block" />
+    // Drag and the animated tab underline need the full feature set.
+    <LazyMotion features={loadMaxFeatures}>
+      <section
+        id={sectionId}
+        className="relative w-full scroll-mt-24 overflow-hidden py-16 sm:py-24 lg:py-28"
+      >
+        <DashedCurve className="absolute inset-x-0 top-[40%] -z-10 hidden h-64 w-full text-slate-200 hc:hidden md:block" />
 
-      <div className="mx-auto w-full max-w-7xl px-5 sm:px-8">
-        <motion.h2
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: "-80px" }}
-          transition={{ duration: 0.5 }}
-          className="text-balance text-center text-[2rem] font-bold leading-tight tracking-tight text-foreground sm:text-5xl lg:text-6xl"
-        >
-          {before}
-          <span className="relative inline-block">
-            {highlight}
-            <BrushUnderline className="absolute -bottom-3 left-0 h-3 w-full text-cyan-400 hc:text-primary sm:h-4" />
-          </span>
-          {after}
-        </motion.h2>
+        <div className="mx-auto w-full max-w-7xl px-5 sm:px-8">
+          <m.h2
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, margin: "-80px" }}
+            transition={{ duration: 0.5 }}
+            className="text-balance text-center text-[2rem] font-bold leading-tight tracking-tight text-foreground sm:text-5xl lg:text-6xl"
+          >
+            {before}
+            <span className="relative inline-block">
+              {highlight}
+              <BrushUnderline className="absolute -bottom-3 left-0 h-3 w-full text-cyan-400 hc:text-primary sm:h-4" />
+            </span>
+            {after}
+          </m.h2>
 
-        {/* Tabs */}
-        <div
-          ref={tabListRef}
-          role="tablist"
-          aria-label="Dlaczego warto wybrać Elektrona"
-          onKeyDown={onKeyDown}
-          className="no-scrollbar relative -mx-5 mt-10 flex snap-x gap-2 overflow-x-auto px-5 sm:mx-0 sm:justify-center sm:gap-6 sm:px-0 lg:mt-14 lg:gap-14"
-        >
-          {tabs.map((tab, i) => (
-            <button
-              key={tab.label}
-              ref={(el) => {
-                tabRefs.current[i] = el
-              }}
-              role="tab"
-              id={`${baseId}-tab-${i}`}
-              aria-selected={active === i}
-              aria-controls={`${baseId}-panel`}
-              tabIndex={active === i ? 0 : -1}
-              onClick={() => select(i)}
-              className={cn(
-                "relative shrink-0 snap-center whitespace-nowrap rounded-lg px-3 pb-4 pt-2 text-base font-medium transition-colors focus-visible:outline-2 focus-visible:outline-primary sm:text-lg lg:text-xl",
-                active === i
-                  ? "text-primary"
-                  : "text-foreground/75 hover:text-foreground"
-              )}
-            >
-              {tab.label}
-              {active === i && (
-                <motion.span
-                  layoutId={`${baseId}-underline`}
-                  className="absolute inset-x-1 bottom-0.5 h-3 text-primary"
-                  transition={{ type: "spring", stiffness: 380, damping: 32 }}
-                >
-                  <BrushUnderline className="h-full w-full" />
-                </motion.span>
-              )}
-            </button>
-          ))}
-        </div>
+          {/* Tabs */}
+          <div
+            ref={tabListRef}
+            role="tablist"
+            aria-label="Dlaczego warto wybrać Elektrona"
+            onKeyDown={onKeyDown}
+            className="no-scrollbar relative -mx-5 mt-10 flex snap-x gap-2 overflow-x-auto px-5 sm:mx-0 sm:justify-center sm:gap-6 sm:px-0 lg:mt-14 lg:gap-14"
+          >
+            {tabs.map((tab, i) => (
+              <button
+                key={tab.label}
+                ref={(el) => {
+                  tabRefs.current[i] = el
+                }}
+                role="tab"
+                id={`${baseId}-tab-${i}`}
+                aria-selected={active === i}
+                aria-controls={`${baseId}-panel`}
+                tabIndex={active === i ? 0 : -1}
+                onClick={() => select(i)}
+                className={cn(
+                  "relative shrink-0 snap-center whitespace-nowrap rounded-lg px-3 pb-4 pt-2 text-base font-medium transition-colors focus-visible:outline-2 focus-visible:outline-primary sm:text-lg lg:text-xl",
+                  active === i
+                    ? "text-primary"
+                    : "text-foreground/75 hover:text-foreground"
+                )}
+              >
+                {tab.label}
+                {active === i && (
+                  <m.span
+                    layoutId={`${baseId}-underline`}
+                    className="absolute inset-x-1 bottom-0.5 h-3 text-primary"
+                    transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                  >
+                    <BrushUnderline className="h-full w-full" />
+                  </m.span>
+                )}
+              </button>
+            ))}
+          </div>
 
-        {/* Panels – stacked in one grid cell so the outgoing and incoming
+          {/* Panels – stacked in one grid cell so the outgoing and incoming
             panel can animate at the same time without clipping anything */}
-        <motion.div
-          drag={reduce ? false : "x"}
-          dragConstraints={{ left: 0, right: 0 }}
-          dragElastic={0.12}
-          dragSnapToOrigin
-          onDragEnd={(_, info) => {
-            if (info.offset.x < -SWIPE_THRESHOLD) step(1)
-            else if (info.offset.x > SWIPE_THRESHOLD) step(-1)
-          }}
-          style={{ touchAction: "pan-y" }}
-          className="mt-10 grid lg:mt-16"
-        >
-          <AnimatePresence initial={false} custom={direction}>
-            <Panel
-              key={active}
-              tab={tabs[active]}
-              direction={direction}
-              reduce={!!reduce}
-              id={`${baseId}-panel`}
-              labelledBy={`${baseId}-tab-${active}`}
-            />
-          </AnimatePresence>
-        </motion.div>
+          <m.div
+            drag={reduce ? false : "x"}
+            dragConstraints={{ left: 0, right: 0 }}
+            dragElastic={0.12}
+            dragSnapToOrigin
+            onDragEnd={(_, info) => {
+              if (info.offset.x < -SWIPE_THRESHOLD) step(1)
+              else if (info.offset.x > SWIPE_THRESHOLD) step(-1)
+            }}
+            style={{ touchAction: "pan-y" }}
+            className="mt-10 grid lg:mt-16"
+          >
+            <AnimatePresence initial={false} custom={direction}>
+              <Panel
+                key={active}
+                tab={tabs[active]}
+                direction={direction}
+                reduce={!!reduce}
+                id={`${baseId}-panel`}
+                labelledBy={`${baseId}-tab-${active}`}
+              />
+            </AnimatePresence>
+          </m.div>
 
-        {/* Progress dots (mobile helper) */}
-        <div className="mt-8 flex justify-center gap-1.5 lg:hidden">
-          {tabs.map((tab, i) => (
-            <button
-              key={tab.label}
-              type="button"
-              tabIndex={-1}
-              aria-hidden="true"
-              onClick={() => select(i)}
-              className={cn(
-                "h-1.5 rounded-full transition-all",
-                active === i ? "w-6 bg-primary" : "w-1.5 bg-slate-300"
-              )}
-            />
-          ))}
+          {/* Progress dots (mobile helper) */}
+          <div className="mt-8 flex justify-center gap-1.5 lg:hidden">
+            {tabs.map((tab, i) => (
+              <button
+                key={tab.label}
+                type="button"
+                tabIndex={-1}
+                aria-hidden="true"
+                onClick={() => select(i)}
+                className={cn(
+                  "h-1.5 rounded-full transition-all",
+                  active === i ? "w-6 bg-primary" : "w-1.5 bg-slate-300"
+                )}
+              />
+            ))}
+          </div>
         </div>
-      </div>
-    </section>
+      </section>
+    </LazyMotion>
   )
 }
 
@@ -217,7 +223,7 @@ function Panel({
   }
 
   return (
-    <motion.div
+    <m.div
       role="tabpanel"
       id={id}
       aria-labelledby={labelledBy}
@@ -229,7 +235,7 @@ function Panel({
     >
       {/* Copy + main photo */}
       <div className="flex flex-col lg:col-span-6">
-        <motion.div custom={direction} variants={variants.text}>
+        <m.div custom={direction} variants={variants.text}>
           <h3 className="text-3xl font-semibold tracking-tight text-foreground sm:text-4xl lg:text-[2.75rem] lg:leading-tight">
             {tab.title}
           </h3>
@@ -246,36 +252,36 @@ function Panel({
               <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
             </Link>
           )}
-        </motion.div>
+        </m.div>
 
-        <motion.div
+        <m.div
           custom={direction}
           variants={variants.photoA}
           className="mt-12 w-[92%] self-start sm:w-[72%] lg:mt-10 lg:w-[90%]"
         >
           <PhotoFrame image={main} className="-rotate-[4deg]" />
-        </motion.div>
+        </m.div>
       </div>
 
       {/* Secondary photo + ornaments */}
       <div className="relative lg:col-span-6">
-        <motion.div
+        <m.div
           custom={direction}
           variants={variants.photoB}
           className="ml-auto w-[85%] sm:w-[64%] lg:-mr-4 lg:w-[92%] xl:-mr-12"
         >
           <PhotoFrame image={secondary} className="rotate-[6deg]" />
-        </motion.div>
-        <motion.div
+        </m.div>
+        <m.div
           custom={direction}
           variants={variants.deco}
           className="pointer-events-none absolute inset-0 hidden lg:block"
         >
           <CurvedArrow className="absolute left-[2%] top-[56%] w-40 text-primary" />
           <ScribbleM className="absolute bottom-[4%] right-[8%] w-28 text-primary/35 hc:text-primary" />
-        </motion.div>
+        </m.div>
       </div>
-    </motion.div>
+    </m.div>
   )
 }
 

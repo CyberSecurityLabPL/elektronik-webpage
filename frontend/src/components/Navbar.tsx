@@ -1,7 +1,7 @@
 "use client"
 
 import type { SiteNavigation } from "@/lib/navigation"
-import { motion } from "framer-motion"
+import { m } from "framer-motion"
 import Link from "next/link"
 import { useEffect, useState } from "react"
 import Logo from "./Logo"
@@ -25,7 +25,7 @@ export default function Navbar({ navigation }: { navigation: SiteNavigation }) {
             <Logo />
           </Link>
         </div>
-        <motion.div
+        <m.div
           className="absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 items-center justify-center xl:flex"
           initial={{ opacity: 0, y: -10 }}
           animate={{
@@ -36,7 +36,7 @@ export default function Navbar({ navigation }: { navigation: SiteNavigation }) {
           transition={{ type: "spring", stiffness: 180, damping: 20 }}
         >
           <Navigation groups={groups} />
-        </motion.div>
+        </m.div>
         <div className="flex items-center justify-center px-8">
           <div className="hidden h-full items-center gap-2 xl:flex">
             <NavButtonLink button={timetable} />

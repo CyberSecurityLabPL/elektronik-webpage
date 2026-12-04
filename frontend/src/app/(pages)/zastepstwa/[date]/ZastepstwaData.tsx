@@ -1,6 +1,6 @@
 import markdownOptions from "@/components/markdown/MarkdownOptions"
 import { getSubstitutions } from "@/lib/api"
-import { renderMarkdown } from "@/lib/utils"
+import { renderMarkdown } from "@/lib/markdown"
 
 const EMPTY_MESSAGE =
   "Brak zaplanowanych zastępstw na ten dzień bądź jeszcze ich nie wpisano."

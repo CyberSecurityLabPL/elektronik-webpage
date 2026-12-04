@@ -1,6 +1,6 @@
 "use client"
 
-import { AnimatePresence, motion } from "framer-motion"
+import { AnimatePresence, m } from "framer-motion"
 import Image from "next/image"
 import { useEffect, useState } from "react"
 
@@ -26,7 +26,7 @@ const Logo = () => {
   return (
     <div className="relative flex h-[80px] w-auto items-center transition-[height] duration-200 group-data-[smaller=true]:h-[60px] md:h-[80px]">
       <AnimatePresence mode="wait" initial={false}>
-        <motion.div
+        <m.div
           key={showSchoolLogo ? "zseis" : "elektronik"}
           initial={{ opacity: 0, scale: 0.92, y: 16 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -66,7 +66,7 @@ const Logo = () => {
               />
             </>
           )}
-        </motion.div>
+        </m.div>
       </AnimatePresence>
     </div>
   )
