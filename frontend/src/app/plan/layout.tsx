@@ -6,7 +6,7 @@ export const metadata: Metadata = {
 }
 
 const Layout = async ({ children }: { children: React.ReactNode }) => {
-  return <div className="flex h-screen flex-col">{children}</div>
+  return <div className="flex min-h-dvh flex-col">{children}</div>
 }
 
 export default Layout

@@ -5,8 +5,6 @@ import rehypeRaw from "rehype-raw"
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize"
 import { getStrapiAssetUrl } from "./strapi-assets"
 import remarkGfm from "remark-gfm"
-import { add, isWeekend, startOfWeek } from "date-fns"
-import { pl } from "date-fns/locale/pl"
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
@@ -37,12 +35,6 @@ export function getDate(article: any): string {
  * @param day - The day of week from 1 to 7
  * @returns The date of chosen day of current week
  */
-export function getDayOfWeek(day: number) {
-  const skip = isWeekend(new Date()) ? 2 : 0
-  const mon = startOfWeek(add(new Date(), { days: skip }), { locale: pl })
-  return add(mon, { days: day - 1 })
-}
-
 /**
  * Raw HTML from the CMS is allowed (tables, colours, …) but sanitised, so an
  * editor account can't inject scripts or event handlers into the site.
@@ -349,35 +341,6 @@ export function validateTimetableSearchParams(searchParams?: {
   } else {
     return false
   }
-}
-
-export function uppercaseLastCharacters(
-  inputString: string,
-  numCharacters: number
-) {
-  // Check if the input is valid
-  if (
-    typeof inputString !== "string" ||
-    !Number.isInteger(numCharacters) ||
-    numCharacters < 0
-  ) {
-    return "Invalid input"
-  }
-
-  // Get the length of the input string
-  const inputLength = inputString.length
-
-  // If numCharacters is greater than or equal to the length of the string, uppercase the entire string
-  if (numCharacters >= inputLength) {
-    return inputString.toUpperCase()
-  }
-
-  // Split the string into two parts: the part to be uppercased and the rest
-  const uppercasedPart = inputString.slice(inputLength - numCharacters)
-  const restOfString = inputString.slice(0, inputLength - numCharacters)
-
-  // Uppercase the specified part and combine it with the rest of the string
-  return restOfString + uppercasedPart.toUpperCase()
 }
 
 export function calcTimeDifference(date: string, newDate: string) {

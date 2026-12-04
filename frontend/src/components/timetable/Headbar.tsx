@@ -1,5 +1,4 @@
 import { getLuckyNumber } from "@/lib/api"
-import { uppercaseLastCharacters } from "@/lib/utils"
 
 const Headbar = async ({ name: timetableName }: { name: string }) => {
   const luckyNumber = await getLuckyNumber()
@@ -17,14 +16,15 @@ const Headbar = async ({ name: timetableName }: { name: string }) => {
         </div>
       )}
       <h1 className="text-xl text-secondary hc:text-black md:text-3xl">
-        {timetableName?.endsWith(" i")
-          ? uppercaseLastCharacters(timetableName, 1)
-          : timetableName?.endsWith(" ii")
-            ? uppercaseLastCharacters(timetableName, 2)
-            : timetableName}
+        {formatRomanSuffix(timetableName)}
       </h1>
     </div>
   )
+}
+
+/** Names ending with a roman numeral come lowercased ("… ii" → "… II"). */
+function formatRomanSuffix(name: string) {
+  return name.replace(/ (i{1,3})$/, (match) => match.toUpperCase())
 }
 
 export default Headbar
