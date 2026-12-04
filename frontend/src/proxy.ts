@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from "node:crypto"
+import { safeEqual } from "@/lib/safe-equal"
 import { NextResponse, type NextRequest } from "next/server"
 
 /**
@@ -32,12 +32,6 @@ function isAuthenticated(header: string | null) {
 
   const provided = Buffer.from(encoded, "base64").toString("utf8")
   return safeEqual(provided, credentials)
-}
-
-/** Constant-time comparison (hashing first makes the lengths equal). */
-function safeEqual(a: string, b: string) {
-  const hash = (value: string) => createHash("sha256").update(value).digest()
-  return timingSafeEqual(hash(a), hash(b))
 }
 
 export const config = {
