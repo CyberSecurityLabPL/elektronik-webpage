@@ -12,9 +12,16 @@ export const strapiInternalUrl =
     ? "http://127.0.0.1:5000"
     : "http://strapi:5000")
 
-const authHeaders: HeadersInit = process.env.STRAPI_API_KEY
-  ? { Authorization: `Bearer ${process.env.STRAPI_API_KEY}` }
-  : {}
+const apiKey = process.env.STRAPI_API_KEY?.trim()
+
+// All content is public, so the token is optional. An invalid or revoked
+// token makes Strapi reject even public requests with 401 – in that case we
+// warn once and keep working without it instead of taking the site down.
+let useApiKey = Boolean(apiKey)
+
+function authHeaders(withKey: boolean): HeadersInit {
+  return withKey ? { Authorization: `Bearer ${apiKey}` } : {}
+}
 
 export class StrapiError extends Error {
   constructor(
@@ -68,12 +75,27 @@ async function strapiFetch<T = any>(
   const prefix = base === "api" ? "/api" : ""
   const url = `${strapiInternalUrl}${prefix}${path}${search}`
 
-  let res: Response
-  try {
-    res = await fetch(url, {
-      headers: authHeaders,
+  const request = (withKey: boolean) =>
+    fetch(url, {
+      headers: authHeaders(withKey),
       next: { revalidate, tags: ["strapi", ...(tags ?? [])] },
     })
+
+  let res: Response
+  try {
+    const withKey = useApiKey
+    res = await request(withKey)
+
+    // Requests running in parallel may all hit the 401 – each retries.
+    if (res.status === 401 && withKey) {
+      if (useApiKey) {
+        useApiKey = false
+        console.warn(
+          "Strapi rejected STRAPI_API_KEY (401). Continuing without it – regenerate the token in Strapi or remove the variable."
+        )
+      }
+      res = await request(false)
+    }
   } catch (error) {
     throw new StrapiError(`Strapi request failed: ${path} (${error})`)
   }
