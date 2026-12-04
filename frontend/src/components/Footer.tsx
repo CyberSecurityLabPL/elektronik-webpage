@@ -62,12 +62,25 @@ export default function Footer({ groups }: { groups: NavGroup[] }) {
           <div className="grid gap-12 lg:grid-cols-12 lg:gap-10">
             {/* Brand */}
             <div className="flex flex-col items-start gap-5 lg:col-span-3">
-              <Link href="/" aria-label="Strona główna">
+              <Link
+                href="/"
+                aria-label="Strona główna"
+                className="flex items-center gap-4"
+              >
                 <Image
-                  alt="Elektronik"
+                  alt=""
+                  src="/assets/logo/logo_zseis.png"
+                  width={2163}
+                  height={1979}
+                  sizes="70px"
+                  className="h-16 w-auto"
+                />
+                <Image
+                  alt=""
                   src="/assets/logo/logo-dark.svg"
                   width={64}
                   height={64}
+                  className="h-16 w-16"
                 />
               </Link>
               <p className="max-w-sm text-sm leading-relaxed">
