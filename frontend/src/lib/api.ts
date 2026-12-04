@@ -2,6 +2,7 @@ import "server-only"
 
 import { PAGINATION_LIMIT, REVALIDATE } from "@/config"
 import qs from "qs"
+import type * as S from "./strapi-types"
 
 // This address is resolved by the Next.js server, never by a site visitor.
 // In Docker it points to the internal service DNS name; when running
@@ -67,7 +68,7 @@ function stringifyQuery(query: Query) {
  * - `404` resolves to `null`, every other failure throws a `StrapiError`
  *   so it reaches the nearest `error.tsx` instead of crashing on `undefined`.
  */
-async function strapiFetch<T = any>(
+async function strapiFetch<T>(
   path: string,
   { query, revalidate = REVALIDATE, tags, base = "api" }: FetchOptions = {}
 ): Promise<T | null> {
@@ -118,7 +119,7 @@ async function strapiFetch<T = any>(
 }
 
 /** Single types and single documents: unwraps `{ data }`. */
-async function getData<T = any>(path: string, options?: FetchOptions) {
+async function getData<T>(path: string, options?: FetchOptions) {
   const json = await strapiFetch<{ data: T | null }>(path, options)
   return json?.data ?? null
 }
@@ -139,20 +140,22 @@ async function optional<T>(promise: Promise<T>): Promise<T | null> {
 /* --------------------------------- Layout --------------------------------- */
 
 export const getNavigation = () =>
-  optional(getData("/navigation", { tags: ["navigation"] }))
+  optional(getData<S.StrapiNavigation>("/navigation", { tags: ["navigation"] }))
 
 export const getHotAlert = () =>
-  optional(getData("/hot-alert", { tags: ["hot-alert"] }))
+  optional(getData<S.StrapiHotAlert>("/hot-alert", { tags: ["hot-alert"] }))
 
 export const getLuckyNumber = () =>
-  optional(getData("/lucky-number", { tags: ["lucky-number"] }))
+  optional(
+    getData<S.StrapiLuckyNumber>("/lucky-number", { tags: ["lucky-number"] })
+  )
 
 /* -------------------------------- Articles -------------------------------- */
 
 export interface ArticlesPage {
   /** The newest article, only returned for the first page. */
-  featured: any | null
-  articles: any[]
+  featured: S.StrapiArticle | null
+  articles: S.StrapiArticle[]
   page: number
   pageCount: number
 }
@@ -167,7 +170,7 @@ export async function getArticles(page = 1): Promise<ArticlesPage> {
   const limit = isFirstPage ? PAGINATION_LIMIT + 1 : PAGINATION_LIMIT
 
   const json = await strapiFetch<{
-    data: any[]
+    data: S.StrapiArticle[]
     meta: { pagination: { total: number } }
   }>("/articles", {
     query: {
@@ -189,7 +192,7 @@ export async function getArticles(page = 1): Promise<ArticlesPage> {
 }
 
 export const getArticle = (documentId: string) =>
-  getData(`/articles/${encodeURIComponent(documentId)}`, {
+  getData<S.StrapiArticle>(`/articles/${encodeURIComponent(documentId)}`, {
     tags: ["articles"],
   })
 
@@ -197,14 +200,17 @@ export const getArticle = (documentId: string) =>
 
 /** @param date `YYYY-MM-DD` */
 export async function getSubstitutions(date: string) {
-  const json = await strapiFetch<{ data: any[] }>("/substitutions", {
-    query: {
-      filters: { date: { $eq: date } },
-      pagination: { page: 1, pageSize: 1 },
-      sort: ["createdAt:desc"],
-    },
-    tags: ["substitutions"],
-  })
+  const json = await strapiFetch<{ data: S.StrapiSubstitution[] }>(
+    "/substitutions",
+    {
+      query: {
+        filters: { date: { $eq: date } },
+        pagination: { page: 1, pageSize: 1 },
+        sort: ["createdAt:desc"],
+      },
+      tags: ["substitutions"],
+    }
+  )
 
   return json?.data?.[0] ?? null
 }
@@ -212,10 +218,10 @@ export async function getSubstitutions(date: string) {
 /* ---------------------------------- Pages --------------------------------- */
 
 export const getLandingPage = () =>
-  getData("/landing-page", { tags: ["landing-page"] })
+  getData<S.StrapiLandingPage>("/landing-page", { tags: ["landing-page"] })
 
 export async function getPage(slug: string) {
-  const json = await strapiFetch<{ data: any[] }>("/pages", {
+  const json = await strapiFetch<{ data: S.StrapiCmsPage[] }>("/pages", {
     query: { filters: { slug: { $eq: slug } } },
     tags: ["pages"],
   })
@@ -224,7 +230,7 @@ export async function getPage(slug: string) {
 }
 
 export const getCoursesPage = () =>
-  getData("/courses-page", {
+  getData<S.StrapiCoursesPage>("/courses-page", {
     query: {
       populate: {
         seo: { populate: true },
@@ -238,36 +244,48 @@ export const getCoursesPage = () =>
     tags: ["courses-page"],
   })
 
-export const getJobs = () => getData("/jobs-page", { tags: ["jobs-page"] })
+export const getJobs = () =>
+  getData<S.StrapiJobsPage>("/jobs-page", { tags: ["jobs-page"] })
 
 export const getApprenticeships = () =>
-  getData("/apprenticeships-page", { tags: ["apprenticeships-page"] })
+  getData<S.StrapiApprenticeshipsPage>("/apprenticeships-page", {
+    tags: ["apprenticeships-page"],
+  })
 
-export const getBooks = () => getData("/books-page", { tags: ["books-page"] })
+export const getBooks = () =>
+  getData<S.StrapiBooksPage>("/books-page", { tags: ["books-page"] })
 
 export const getTeachers = () =>
-  getData("/teachers-page", { tags: ["teachers-page"] })
+  getData<S.StrapiTeachersPage>("/teachers-page", { tags: ["teachers-page"] })
 
 export const getRecruitments = () =>
-  getData("/recruitments-page", { tags: ["recruitments-page"] })
+  getData<S.StrapiRecruitmentsPage>("/recruitments-page", {
+    tags: ["recruitments-page"],
+  })
 
 export const getParents = () =>
-  getData("/parents-council-page", { tags: ["parents-council-page"] })
+  getData<S.StrapiParentsPage>("/parents-council-page", {
+    tags: ["parents-council-page"],
+  })
 
 export const getAchievements = () =>
-  getData("/achievements-page", { tags: ["achievements-page"] })
+  getData<S.StrapiAchievementsPage>("/achievements-page", {
+    tags: ["achievements-page"],
+  })
 
 export const getDocuments = () =>
-  getData("/documents-page", { tags: ["documents-page"] })
+  getData<S.StrapiDocumentsPage>("/documents-page", {
+    tags: ["documents-page"],
+  })
 
 export const getContact = () =>
-  getData("/contact-page", { tags: ["contact-page"] })
+  getData<S.StrapiContactPage>("/contact-page", { tags: ["contact-page"] })
 
 export const getGraduates = () =>
-  getData("/graduate-page", { tags: ["graduate-page"] })
+  getData<S.StrapiGraduatePage>("/graduate-page", { tags: ["graduate-page"] })
 
 export const getImages = () =>
-  strapiFetch<any>("/file-system/docs/gallery", {
+  strapiFetch<{ files?: S.StrapiMedia[] }>("/file-system/docs/gallery", {
     base: "root",
     query: { populate: "*" },
     tags: ["gallery"],

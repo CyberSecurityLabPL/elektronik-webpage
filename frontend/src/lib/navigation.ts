@@ -1,6 +1,7 @@
 import "server-only"
 
 import { getNavigation } from "./api"
+import type { ButtonLink, StrapiLink } from "./strapi-types"
 
 export interface NavLink {
   name: string
@@ -60,7 +61,7 @@ const DEFAULT_GRADEBOOK: NavButton = {
   type: "default",
 }
 
-function toNavLink(link: any): NavLink {
+function toNavLink(link: StrapiLink): NavLink {
   const isExternal = Boolean(link.isExternal)
   const href = String(link.href ?? "")
 
@@ -73,7 +74,10 @@ function toNavLink(link: any): NavLink {
   }
 }
 
-function toNavButton(button: any, fallback: NavButton): NavButton {
+function toNavButton(
+  button: ButtonLink | null | undefined,
+  fallback: NavButton
+): NavButton {
   if (!button?.link) return fallback
 
   return {
@@ -92,7 +96,7 @@ function toNavButton(button: any, fallback: NavButton): NavButton {
 export async function getSiteNavigation(): Promise<SiteNavigation> {
   const data = await getNavigation()
 
-  const groups: NavGroup[] = (data?.link_groups ?? []).map((group: any) => ({
+  const groups: NavGroup[] = (data?.link_groups ?? []).map((group) => ({
     name: group.name ?? "",
     links: [...(group.links ?? [])]
       .map(toNavLink)

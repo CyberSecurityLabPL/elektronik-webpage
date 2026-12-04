@@ -1,4 +1,6 @@
 "use client"
+
+import type { MapBlock } from "@/lib/strapi-types"
 import { mapExtras } from "@/content/landing"
 import { motion } from "framer-motion"
 import { Bus, Mail, MapPin, Navigation, Phone, TrainFront } from "lucide-react"
@@ -6,7 +8,7 @@ import Link from "next/link"
 import GoogleMaps from "../maps/GoogleMaps"
 import { Skyline } from "./shared/Shapes"
 
-export default function Map({ data }: { data: any }) {
+export default function Map({ data }: { data?: MapBlock | null }) {
   const contacts = [
     data?.phoneNumber && {
       icon: Phone,
@@ -36,7 +38,10 @@ export default function Map({ data }: { data: any }) {
   }[]
 
   return (
-    <section id={data?.sectionId ?? "map"} className="relative w-full scroll-mt-24">
+    <section
+      id={data?.sectionId ?? "map"}
+      className="relative w-full scroll-mt-24"
+    >
       <Skyline mirror />
       <div className="-mt-px bg-[var(--landing-blue)] text-white">
         <div className="mx-auto grid w-full max-w-6xl items-center gap-10 px-5 py-10 sm:px-8 lg:grid-cols-12 lg:gap-14 lg:py-14">

@@ -22,7 +22,7 @@ export default async function Page() {
       />
       <PageEnterAnimation className="flex flex-col items-center">
         {data.book_groups?.length ? (
-          data.book_groups.map((group: any) => (
+          data.book_groups.map((group) => (
             <div
               className="my-2 flex w-full flex-col items-center justify-center"
               key={group.title}
@@ -31,9 +31,9 @@ export default async function Page() {
                 {group.title}
               </div>
               <div className="grid gap-4 xl:grid-cols-2">
-                {group.books?.map((book: any, i: number) => (
+                {group.books?.map((book) => (
                   <BookCard
-                    key={book.title + i}
+                    key={book.id}
                     src={getImage(book.image?.url)}
                     subject={book.subject}
                     title={book.title}

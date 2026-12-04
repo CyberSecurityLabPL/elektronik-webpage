@@ -1,4 +1,6 @@
 "use client"
+
+import type { HeroBlock } from "@/lib/strapi-types"
 import { cn } from "@/lib/utils"
 import { motion, type Variants } from "framer-motion"
 import { ArrowRight, Lightbulb } from "lucide-react"
@@ -33,7 +35,7 @@ const decoTransition = (delay: number) => ({
   transition: { delay, duration: 0.6, ease: "backOut" as const },
 })
 
-export default function Hero({ data }: { data: any }) {
+export default function Hero({ data }: { data?: HeroBlock | null }) {
   const heading: string = data?.heading ?? "Witaj w Elektroniku"
   const words = heading.trim().split(/\s+/)
 
@@ -106,7 +108,7 @@ export default function Hero({ data }: { data: any }) {
           variants={container}
           initial="hidden"
           animate="visible"
-          className="relative max-w-[16ch] text-balance text-[2.15rem] font-semibold leading-[1.2] tracking-tight text-foreground xs:text-[2.5rem] sm:max-w-[22ch] sm:text-5xl lg:max-w-[26ch] lg:text-6xl lg:leading-[1.18]"
+          className="xs:text-[2.5rem] relative max-w-[16ch] text-balance text-[2.15rem] font-semibold leading-[1.2] tracking-tight text-foreground sm:max-w-[22ch] sm:text-5xl lg:max-w-[26ch] lg:text-6xl lg:leading-[1.18]"
         >
           {words.map((w, i) => {
             const isLast = i === words.length - 1
@@ -127,7 +129,11 @@ export default function Hero({ data }: { data: any }) {
                       className="pointer-events-none absolute -inset-x-[6%] -inset-y-[16%] text-primary/80"
                       initial={{ opacity: 0, scale: 0.85 }}
                       animate={{ opacity: 1, scale: 1 }}
-                      transition={{ delay: 0.9, duration: 0.5, ease: "backOut" }}
+                      transition={{
+                        delay: 0.9,
+                        duration: 0.5,
+                        ease: "backOut",
+                      }}
                     >
                       <HandEllipse className="h-full w-full" />
                     </motion.span>
@@ -155,10 +161,13 @@ export default function Hero({ data }: { data: any }) {
           transition={{ delay: 0.8, duration: 0.5 }}
           className="mt-10 flex w-full flex-col items-center justify-center gap-3 sm:w-auto sm:flex-row sm:gap-5"
         >
-          {data?.linkPrimary && (
+          {data?.linkPrimary?.link && (
             <Link
               href={data.linkPrimary.link}
-              target={data.linkPrimary.isExternal ? "_blank" : undefined}
+              {...(data.linkPrimary.isExternal && {
+                target: "_blank",
+                rel: "noopener noreferrer",
+              })}
               className={cn(
                 buttonVariants({ size: "lg" }),
                 "group w-full max-w-xs gap-2 px-7 sm:w-auto"
@@ -168,10 +177,13 @@ export default function Hero({ data }: { data: any }) {
               <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
             </Link>
           )}
-          {data?.linkSecondary && (
+          {data?.linkSecondary?.link && (
             <Link
               href={data.linkSecondary.link}
-              target={data.linkSecondary.isExternal ? "_blank" : undefined}
+              {...(data.linkSecondary.isExternal && {
+                target: "_blank",
+                rel: "noopener noreferrer",
+              })}
               className={cn(
                 buttonVariants({ variant: "outline", size: "lg" }),
                 "w-full max-w-xs gap-2 px-7 sm:w-auto"
@@ -185,7 +197,7 @@ export default function Hero({ data }: { data: any }) {
       </div>
 
       {/* Photos */}
-      {data?.images?.length > 0 && (
+      {!!data?.images?.length && (
         <motion.div
           initial={{ opacity: 0, y: 30 }}
           animate={{ opacity: 1, y: 0 }}

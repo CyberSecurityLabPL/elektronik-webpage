@@ -42,9 +42,9 @@ export default async function Page() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {data.apprenticeships?.map((row: any, index: number) => (
+              {data.apprenticeships?.map((row) => (
                 <TableRow
-                  key={row.class + index}
+                  key={row.id}
                   className="bg-background hover:bg-background-muted"
                 >
                   <TableCell className="text-center">{row.class}</TableCell>

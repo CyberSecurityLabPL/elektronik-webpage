@@ -4,26 +4,42 @@ import ReactMarkdown, { Options } from "react-markdown"
 import rehypeRaw from "rehype-raw"
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize"
 import { getStrapiAssetUrl } from "./strapi-assets"
+import type {
+  LandingBlock,
+  StrapiArticle,
+  StrapiLandingPage,
+} from "./strapi-types"
 import remarkGfm from "remark-gfm"
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 
-export function getSectionDataByName(name: string, data: any) {
-  const { blocks } = data
-  const section = blocks.find(
-    (section: any) => section.__component === `blocks.${name}`
+type BlockName = LandingBlock["__component"] extends `blocks.${infer N}`
+  ? N
+  : never
+
+/** A block of the landing page dynamic zone, e.g. `"hero"`. */
+export function getSectionDataByName<N extends BlockName>(
+  name: N,
+  data: StrapiLandingPage
+) {
+  const section = data.blocks?.find(
+    (block) => block.__component === `blocks.${name}`
   )
-  if (!section) return null
-  return section
+  return (section ?? null) as Extract<
+    LandingBlock,
+    { __component: `blocks.${N}` }
+  > | null
 }
 /**
  * Return a correct date
  * @param article Article object to get date from
  * @returns Correct date (custom > createdAt > updatedAt)
  */
-export function getDate(article: any): string {
+export function getDate(
+  article: Pick<StrapiArticle, "customDate" | "createdAt" | "updatedAt">
+): string {
   return article.customDate
     ? article.customDate
     : article.createdAt
@@ -31,10 +47,6 @@ export function getDate(article: any): string {
       : article.updatedAt
 }
 
-/**
- * @param day - The day of week from 1 to 7
- * @returns The date of chosen day of current week
- */
 /**
  * Raw HTML from the CMS is allowed (tables, colours, …) but sanitised, so an
  * editor account can't inject scripts or event handlers into the site.
@@ -159,13 +171,13 @@ export function renderMarkdown(markdown: string, options?: Readonly<Options>) {
 export const TIME_ZONE = "Europe/Warsaw"
 
 function formatParts(
-  date: string | number | Date | undefined,
+  date: string | number | Date | null | undefined,
   options: Intl.DateTimeFormatOptions
 ) {
   const parts = new Intl.DateTimeFormat("pl-PL", {
     timeZone: TIME_ZONE,
     ...options,
-  }).formatToParts(date === undefined ? new Date() : new Date(date))
+  }).formatToParts(date == null ? new Date() : new Date(date))
 
   return Object.fromEntries(
     parts.map((part) => [part.type, part.value])
@@ -173,7 +185,7 @@ function formatParts(
 }
 
 /** `dd.MM.yyyy - HH:mm` */
-export function formatDate(date?: string) {
+export function formatDate(date?: string | null) {
   const p = formatParts(date, {
     day: "2-digit",
     month: "2-digit",
@@ -186,7 +198,7 @@ export function formatDate(date?: string) {
 }
 
 /** `dd/MM/yyyy` */
-export function formatDateYear(date?: string) {
+export function formatDateYear(date?: string | null) {
   const p = formatParts(date, {
     day: "2-digit",
     month: "2-digit",
@@ -196,12 +208,12 @@ export function formatDateYear(date?: string) {
 }
 
 /** `dd.MM.yyyy` */
-export function formatDateDots(date?: string) {
+export function formatDateDots(date?: string | null) {
   return formatDateYear(date).replaceAll("/", ".")
 }
 
 /** `yyyy-MM-dd` – the format Strapi uses for `date` fields. */
-export function formatStrapiDate(date?: string | Date) {
+export function formatStrapiDate(date?: string | Date | null) {
   const p = formatParts(date, {
     day: "2-digit",
     month: "2-digit",
@@ -211,14 +223,14 @@ export function formatStrapiDate(date?: string | Date) {
 }
 
 /** `dd/MM` */
-export function formatDateMonth(date?: string) {
+export function formatDateMonth(date?: string | null) {
   const p = formatParts(date, { day: "2-digit", month: "2-digit" })
   return `${p.day}/${p.month}`
 }
 
 /** `01 grudnia 2026` (or `01 gru 2026` with `month: "short"`) */
 export function formatDayMonthYear(
-  date?: string | number,
+  date?: string | number | null,
   month: "long" | "short" = "long"
 ) {
   const p = formatParts(date, { day: "2-digit", month, year: "numeric" })
@@ -283,27 +295,8 @@ export const getImage = (
   notFoundSrc?: string
 ) => (src ? getStrapiAssetUrl(src) : notFoundSrc ?? "/default/not-found.svg")
 
-interface Author {
-  firstname?: string | null
-  lastname?: string | null
-}
-
-const DEFAULT_AUTHOR = "Pracownik CKZiU"
-
-/**
- * Full name of the last editor (or the creator) of a CMS entry.
- * Strapi doesn't expose admin users through the public API, so this
- * usually falls back to a generic author.
- */
-export function getAuthor(data?: {
-  createdBy?: Author | null
-  updatedBy?: Author | null
-}): string {
-  const author = data?.updatedBy?.firstname ? data.updatedBy : data?.createdBy
-  if (!author?.firstname) return DEFAULT_AUTHOR
-
-  return [author.firstname, author.lastname].filter(Boolean).join(" ")
-}
+/** Strapi never exposes admin users publicly, so articles have no author. */
+export const ARTICLE_AUTHOR = "Pracownik CKZiU"
 
 /** Plain-text teaser from Markdown content (for excerpts and meta tags). */
 export function markdownToPlainText(content?: string | null, max = 220) {

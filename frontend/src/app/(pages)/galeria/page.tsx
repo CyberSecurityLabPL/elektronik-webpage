@@ -15,17 +15,19 @@ export default async function Page() {
 
   // Only what the gallery needs is sent to the browser, not the whole
   // Strapi response with every image format.
-  const photos: GalleryPhoto[] = (data?.files ?? [])
-    .filter((file: any) => file.url && file.width && file.height)
-    .map((file: any) => ({
-      id: file.id,
-      alt: file.alternativeText || file.caption || "",
-      width: file.width,
-      height: file.height,
-      src: getImage(file.url),
-      preview: getImage(file.formats?.small?.url ?? file.url),
-      thumb: getImage(file.formats?.thumbnail?.url ?? file.url),
-    }))
+  const photos: GalleryPhoto[] = (data?.files ?? []).flatMap((file) =>
+    file.url && file.width && file.height
+      ? {
+          id: file.id,
+          alt: file.alternativeText || file.caption || "",
+          width: file.width,
+          height: file.height,
+          src: getImage(file.url),
+          preview: getImage(file.formats?.small?.url ?? file.url),
+          thumb: getImage(file.formats?.thumbnail?.url ?? file.url),
+        }
+      : []
+  )
 
   return (
     <div className="flex h-full w-full flex-col items-center justify-center">

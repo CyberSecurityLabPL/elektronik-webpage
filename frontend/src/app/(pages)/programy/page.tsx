@@ -1,3 +1,4 @@
+import type { StrapiCourse } from "@/lib/strapi-types"
 import FileCard from "@/components/cards/FileCard"
 import Header from "@/components/Header"
 import PageEnterAnimation from "@/components/PageEnterAnimation"
@@ -22,9 +23,9 @@ export default async function Page() {
       />
       <PageEnterAnimation className="flex flex-col items-center">
         <div className="flex w-full flex-col items-center justify-center gap-16 px-2">
-          {data.course_groups?.map((courseGroup: any) => (
+          {data.course_groups?.map((courseGroup) => (
             <CourseGroup
-              key={courseGroup.title}
+              key={courseGroup.id}
               title={courseGroup.title}
               cards={courseGroup.courses}
             />
@@ -35,7 +36,13 @@ export default async function Page() {
   )
 }
 
-function CourseGroup({ title, cards }: { title: string; cards: any }) {
+function CourseGroup({
+  title,
+  cards,
+}: {
+  title?: string | null
+  cards?: StrapiCourse[]
+}) {
   return (
     <div className="flex flex-col justify-center gap-6 sm:w-full">
       <div className="space-y-4">
@@ -47,16 +54,16 @@ function CourseGroup({ title, cards }: { title: string; cards: any }) {
 
       <div className="flex flex-col justify-center gap-2">
         {cards?.length ? (
-          cards
-            .filter((card: any) => card.file?.url)
-            .map((card: any) => (
+          cards.map(({ file, ...card }) =>
+            file?.url ? (
               <FileCard
-                key={card.name}
-                name={card.name}
-                fileType={card.file.ext}
-                url={card.file.url}
+                key={card.id}
+                name={card.name || file.name}
+                fileType={file.ext}
+                url={file.url}
               />
-            ))
+            ) : null
+          )
         ) : (
           <div>Brak plików</div>
         )}

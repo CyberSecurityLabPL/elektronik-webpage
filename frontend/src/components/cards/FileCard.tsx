@@ -7,12 +7,12 @@ import { FileIcon, IconColors } from "../Icon"
 import { Csv, Default, Docx, Pdf } from "../icons"
 
 interface FileCardProps {
-  name: string
+  name?: string | null
   /** Strapi upload url (`/uploads/...`). */
   url: string
   /** Extension including the dot, e.g. `.pdf`. */
   fileType?: string
-  date?: string
+  date?: string | null
 }
 
 /** A downloadable file (documents, curricula, …). */

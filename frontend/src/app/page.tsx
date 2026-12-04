@@ -50,7 +50,7 @@ export default async function Home() {
     ? {
         "@context": "https://schema.org",
         "@type": "FAQPage",
-        mainEntity: faq.questions.map((item: any) => ({
+        mainEntity: faq.questions.map((item) => ({
           "@type": "Question",
           name: item.question,
           acceptedAnswer: {

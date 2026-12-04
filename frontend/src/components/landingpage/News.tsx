@@ -1,9 +1,10 @@
+import type { NewsBlock, StrapiArticle } from "@/lib/strapi-types"
 import { getArticles } from "@/lib/api"
 import { MotionDiv, MotionLi } from "@/lib/motion"
 import {
+  ARTICLE_AUTHOR,
   cn,
   formatDayMonthYear,
-  getAuthor,
   getDate,
   getImage,
   markdownToPlainText,
@@ -16,7 +17,11 @@ import { buttonVariants } from "../ui/button"
 
 const LIST_LENGTH = 4
 
-export default async function News({ data: section }: { data?: any }) {
+export default async function News({
+  data: section,
+}: {
+  data?: NewsBlock | null
+}) {
   const sectionId = section?.sectionId ?? "news"
 
   // A CMS outage should only empty this section, not break the landing page.
@@ -112,7 +117,13 @@ export default async function News({ data: section }: { data?: any }) {
 
 /* -------------------------------------------------------------------------- */
 
-function DateText({ data, className }: { data: any; className?: string }) {
+function DateText({
+  data,
+  className,
+}: {
+  data: StrapiArticle
+  className?: string
+}) {
   const date = getDate(data)
   return (
     <time dateTime={date} className={className}>
@@ -168,7 +179,7 @@ function Thumb({
   )
 }
 
-function ArticleRow({ data }: { data: any }) {
+function ArticleRow({ data }: { data: StrapiArticle }) {
   const thumb = data.image?.formats?.thumbnail?.url ?? data.image?.url
 
   return (
@@ -197,7 +208,7 @@ function ArticleRow({ data }: { data: any }) {
   )
 }
 
-function FeaturedArticle({ data }: { data: any }) {
+function FeaturedArticle({ data }: { data: StrapiArticle }) {
   const excerpt = data.description?.trim() || markdownToPlainText(data.content)
   const image = data.image?.url
   const ambient = data.image?.formats?.thumbnail?.url ?? image
@@ -248,7 +259,7 @@ function FeaturedArticle({ data }: { data: any }) {
             aria-hidden="true"
             className="h-1 w-1 rounded-full bg-slate-300"
           />
-          <span className="font-medium text-primary">{getAuthor(data)}</span>
+          <span className="font-medium text-primary">{ARTICLE_AUTHOR}</span>
         </div>
         <h3 className="mt-3 text-balance text-2xl font-semibold leading-tight tracking-tight text-foreground transition-colors group-hover:text-primary sm:text-[1.75rem]">
           {data.title}

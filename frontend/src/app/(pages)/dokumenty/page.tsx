@@ -18,19 +18,19 @@ export default async function DocumentsPage() {
     <main className="flex w-full flex-col items-center">
       <Header title={data.heading ?? "Dokumenty"} />
       <PageEnterAnimation className="flex w-full flex-col items-center justify-center">
-        {data.document_groups?.map((item: any) => (
-          <FileGroup key={item.title} title={item.title ?? "Dokumenty"}>
-            {item.documents
-              ?.filter((document: any) => document.file?.url)
-              .map((document: any) => (
+        {data.document_groups?.map((item) => (
+          <FileGroup key={item.id} title={item.title ?? "Dokumenty"}>
+            {item.documents?.map(({ file, ...document }) =>
+              file?.url ? (
                 <FileCard
-                  key={document.file.url}
-                  name={document.name || document.file.name}
+                  key={document.id}
+                  name={document.name || file.name}
                   date={document.date || document.createdAt}
-                  fileType={document.file.ext}
-                  url={document.file.url}
+                  fileType={file.ext}
+                  url={file.url}
                 />
-              ))}
+              ) : null
+            )}
           </FileGroup>
         ))}
       </PageEnterAnimation>

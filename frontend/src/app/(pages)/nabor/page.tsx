@@ -67,8 +67,8 @@ export default async function Page() {
           </div>
         </div>
         <div className="flex w-full flex-col gap-4">
-          {data.recruitment_groups?.map((recruitments: any, index: number) => (
-            <div key={index} className="pb-6">
+          {data.recruitment_groups?.map((recruitments) => (
+            <div key={recruitments.id} className="pb-6">
               <div className="flex w-full flex-col justify-between px-2 pb-2 sm:flex-row sm:gap-24 sm:px-0 md:w-auto">
                 <h2 className="text-base font-semibold sm:text-2xl md:text-3xl">
                   {recruitments.title}
@@ -89,39 +89,26 @@ export default async function Page() {
                     </TableRow>
                   </TableHeader>
                   <TableBody className="text-xs lg:text-base">
-                    {recruitments.recruitments?.map(
-                      (row: any, index: number) => (
-                        <TableRow
-                          className="w-full bg-background hover:bg-muted/90 hover:underline hover:hc:bg-background-muted"
-                          key={row.profession + index}
-                        >
-                          <TableCell className="p-0 font-medium">
-                            <Link
-                              href={row.link}
-                              className="block h-full w-full p-4"
-                            >
-                              {row.profession}
-                            </Link>
-                          </TableCell>
-                          <TableCell className="p-0 text-center">
-                            <Link
-                              href={row.link}
-                              className="block h-full w-full p-4"
-                            >
-                              {row.spaces}
-                            </Link>
-                          </TableCell>
-                          <TableCell className="p-0 text-center">
-                            <Link
-                              href={row.link}
-                              className="block h-full w-full p-4"
-                            >
-                              {row.groups}
-                            </Link>
-                          </TableCell>
-                        </TableRow>
-                      )
-                    )}
+                    {recruitments.recruitments?.map((row) => (
+                      <TableRow
+                        className="w-full bg-background hover:bg-muted/90 hover:underline hover:hc:bg-background-muted"
+                        key={row.id}
+                      >
+                        <TableCell className="p-0 font-medium">
+                          <RowLink href={row.link}>{row.profession}</RowLink>
+                        </TableCell>
+                        <TableCell className="p-0 text-center">
+                          <RowLink href={row.link} duplicate>
+                            {row.spaces}
+                          </RowLink>
+                        </TableCell>
+                        <TableCell className="p-0 text-center">
+                          <RowLink href={row.link} duplicate>
+                            {row.groups}
+                          </RowLink>
+                        </TableCell>
+                      </TableRow>
+                    ))}
                   </TableBody>
                 </Table>
               </div>
@@ -130,5 +117,31 @@ export default async function Page() {
         </div>
       </PageEnterAnimation>
     </main>
+  )
+}
+
+/**
+ * The whole row is clickable, but only the first cell is a tab stop –
+ * the other links point to the same page.
+ */
+function RowLink({
+  href,
+  duplicate = false,
+  children,
+}: {
+  href?: string | null
+  duplicate?: boolean
+  children: React.ReactNode
+}) {
+  if (!href) return <span className="block p-4">{children}</span>
+
+  return (
+    <Link
+      href={href}
+      className="block h-full w-full p-4"
+      {...(duplicate && { tabIndex: -1, "aria-hidden": true })}
+    >
+      {children}
+    </Link>
   )
 }

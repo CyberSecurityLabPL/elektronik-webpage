@@ -16,11 +16,11 @@ export default function BookCard({
   dist,
   url,
 }: {
-  subject: string
+  subject?: string | null
   src: string
-  title: string
-  dist: string
-  url: string
+  title?: string | null
+  dist?: string | null
+  url?: string | null
 }) {
   return (
     <Card className="shadow-xs relative flex w-fit p-3">
@@ -57,7 +57,7 @@ export default function BookCard({
             asChild
             variant={"outline"}
           >
-            <Link href={url}>Kup Teraz</Link>
+            <Link href={url || "#"}>Kup Teraz</Link>
           </Button>
         </CardFooter>
       </div>

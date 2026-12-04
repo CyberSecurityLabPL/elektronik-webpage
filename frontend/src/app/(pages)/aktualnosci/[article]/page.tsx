@@ -6,12 +6,12 @@ import { DEFAULT_OG_IMAGE, SITE_NAME, seoToMetadata } from "@/lib/metadata"
 import {
   calcTimeDifference,
   formatDate,
-  getAuthor,
   getDate,
   getImage,
   markdownToPlainText,
   renderMarkdown,
 } from "@/lib/utils"
+import { ARTICLE_AUTHOR } from "@/lib/utils"
 import { CalendarPlus, LucideIcon, PencilLine, User } from "lucide-react"
 import { Metadata } from "next"
 import Image from "next/image"
@@ -46,8 +46,8 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
         article.image?.url
           ? {
               url: getImage(article.image.url),
-              width: article.image.width,
-              height: article.image.height,
+              width: article.image.width ?? undefined,
+              height: article.image.height ?? undefined,
             }
           : DEFAULT_OG_IMAGE,
       ],
@@ -62,7 +62,7 @@ export default async function Page(props: Props) {
   if (!article) notFound()
 
   const image = article.image
-  const author = getAuthor(article)
+  const author = ARTICLE_AUTHOR
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -112,7 +112,7 @@ export default async function Page(props: Props) {
                   Icon={CalendarPlus}
                   content={formatDate(article.publishedAt)}
                 />
-                {article.updatedAt &&
+                {article.publishedAt &&
                   calcTimeDifference(article.publishedAt, article.updatedAt) >
                     10 && (
                     <InfoLabel

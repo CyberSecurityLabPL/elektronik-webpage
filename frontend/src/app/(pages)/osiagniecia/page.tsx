@@ -7,24 +7,11 @@ import { notFound } from "next/navigation"
 import PageEnterAnimation from "@/components/PageEnterAnimation"
 import { formatDateYear, getImage } from "@/lib/utils"
 
-interface Achievement {
-  title: string
-  description: string
-  date: string
-  createdAt: string
-  image?: {
-    url: string
-  }
-}
 export const generateMetadata = () =>
   cmsMetadata(getAchievements, { title: "Elektronik - Osiągnięcia" })
 
 export default async function Page() {
-  const data: {
-    achievements: Achievement[]
-    heading: string
-    description: string
-  } = await getAchievements()
+  const data = await getAchievements()
 
   if (!data) notFound()
   const achievements = [...(data.achievements ?? [])].sort(
@@ -33,12 +20,15 @@ export default async function Page() {
 
   return (
     <main className="flex w-full flex-col items-center">
-      <Header title={data.heading} subtitle={data.description} />
+      <Header
+        title={data.heading ?? "Osiągnięcia"}
+        subtitle={data.description}
+      />
       <PageEnterAnimation className="mx-4 mt-4 flex flex-col items-center justify-center">
         {achievements.map((item) => (
           <AchieveDialog
-            key={item.title}
-            date={item.date ? formatDateYear(item.date) : undefined}
+            key={item.id}
+            date={formatDateYear(item.createdAt)}
             description={item.description}
             name={item.title}
           >

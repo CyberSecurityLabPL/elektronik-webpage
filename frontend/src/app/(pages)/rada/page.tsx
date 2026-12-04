@@ -34,7 +34,7 @@ export default async function Page() {
           Zobacz regulamin
         </Link>
         <div className="flex flex-wrap justify-center gap-4">
-          {data.parents?.map((item: any) => (
+          {data.parents?.map((item) => (
             <ParentCard
               key={item.fullname}
               name={item.fullname}

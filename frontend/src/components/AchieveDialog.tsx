@@ -16,9 +16,9 @@ export default function AchieveDialog({
   name,
 }: {
   date?: string
-  description: string
+  description?: string | null
   children?: ReactNode
-  name: string
+  name?: string | null
 }) {
   return (
     <Dialog>

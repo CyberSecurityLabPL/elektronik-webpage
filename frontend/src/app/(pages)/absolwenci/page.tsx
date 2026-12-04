@@ -26,7 +26,7 @@ export default async function Page() {
         }
       />
       <PageEnterAnimation className="flex w-full max-w-3xl flex-col flex-wrap items-center justify-center gap-4 pt-8">
-        {data.graduates?.map((item: any, index: number) => (
+        {data.graduates?.map((item, index: number) => (
           <StudentCard
             key={item.id}
             name={item.fullname}

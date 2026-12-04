@@ -25,7 +25,7 @@ export default async function Page() {
       />
       <PageEnterAnimation className="flex flex-col items-center justify-center gap-4 p-2">
         {data.jobs?.length
-          ? data.jobs.map((item: any) => (
+          ? data.jobs.map((item) => (
               <JobDialog
                 key={item.name}
                 company={item.company}

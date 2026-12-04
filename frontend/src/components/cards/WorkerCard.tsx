@@ -9,11 +9,11 @@ export default function WorkerCard({
   description,
   className,
 }: {
-  titles: string
-  name: string
+  titles?: string | null
+  name?: string | null
   src: string
-  position: string
-  description: string
+  position?: string | null
+  description?: string | null
   className?: string
 }) {
   return (
@@ -21,7 +21,7 @@ export default function WorkerCard({
       <div className="aspect-3/4 relative w-full">
         <Image
           className="rounded-xl object-cover"
-          alt={name}
+          alt={name ?? ""}
           src={src}
           fill
           sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"

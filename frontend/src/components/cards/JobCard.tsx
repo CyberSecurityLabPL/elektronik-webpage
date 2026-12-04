@@ -17,7 +17,12 @@ const pln = new Intl.NumberFormat("pl-PL", {
   maximumFractionDigits: 0,
 })
 
-function formatSalary(min?: number | null, max?: number | null) {
+type Pay = number | string | null | undefined
+
+/** `biginteger` fields come from Strapi as strings. */
+function formatSalary(minPay: Pay, maxPay: Pay) {
+  const min = Number(minPay) || 0
+  const max = Number(maxPay) || 0
   if (min && max) return `${pln.format(min)} – ${pln.format(max)}`
   if (min) return `od ${pln.format(min)}`
   if (max) return `do ${pln.format(max)}`
@@ -33,14 +38,14 @@ export default function JobCard({
   location,
   badges,
 }: {
-  name: string
+  name?: string | null
   src: string
-  date: string
-  minPay?: number | null
-  maxPay?: number | null
-  location: string
+  date?: string | null
+  minPay?: number | string | null
+  maxPay?: number | string | null
+  location?: string | null
   badges?: Array<{
-    name: string
+    name?: string | null
   }> | null
 }) {
   const salary = formatSalary(minPay, maxPay)

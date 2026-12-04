@@ -3,7 +3,7 @@ import Image from "next/image"
 
 const MAX_LENGTH = 150
 
-function truncate(text: string) {
+function truncate(text?: string | null) {
   if (!text || text.length <= MAX_LENGTH) return text
   const cut = text.lastIndexOf(" ", MAX_LENGTH)
   return `${text.slice(0, cut > 0 ? cut : MAX_LENGTH)}…`
@@ -15,10 +15,10 @@ export default function AchieveCard({
   date,
   description,
 }: {
-  name: string
+  name?: string | null
   src: string
-  date: string
-  description: string
+  date?: string | null
+  description?: string | null
 }) {
   return (
     <Card className="shadow-xs m-4 flex min-h-56 w-full max-w-3xl cursor-pointer flex-col gap-4 rounded-3xl sm:flex-row">

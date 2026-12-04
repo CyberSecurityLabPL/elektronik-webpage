@@ -4,9 +4,9 @@ import Link from "next/link"
 
 interface NewsCardProps {
   src?: string
-  date: string
-  description: string
-  title: string
+  date?: string | null
+  description?: string | null
+  title?: string | null
   link: string
   className?: string
   variant?: "default" | "featured"
@@ -66,7 +66,7 @@ export default function NewsCard({
         >
           {/* DATE */}
           <time
-            dateTime={date}
+            dateTime={date ?? undefined}
             className="prose-sm self-start text-xs font-semibold text-zinc-400 md:text-sm"
           >
             {formatDayMonthYear(date, "short")}
@@ -78,7 +78,7 @@ export default function NewsCard({
               "pb-[.5em] pt-[.3em] text-lg font-semibold",
               isFeatured ? "text-2xl md:text-4xl" : ""
             )}
-            title={title}
+            title={title ?? undefined}
           >
             {title}
           </h3>

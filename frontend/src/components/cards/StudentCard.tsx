@@ -10,11 +10,11 @@ export default function StudentCard({
   hobby,
   priority = false,
 }: {
-  yearClass: string
-  name: string
+  yearClass?: string | null
+  name?: string | null
   src: string
-  achievements: string
-  hobby: string
+  achievements?: string | null
+  hobby?: string | null
   priority?: boolean
 }) {
   return (
@@ -22,7 +22,7 @@ export default function StudentCard({
       <div className="relative hidden h-[400px] w-[250px] shrink-0 sm:block">
         <Image
           className="rounded-l-xl object-cover"
-          alt={name}
+          alt={name ?? ""}
           src={src}
           fill
           sizes="250px"

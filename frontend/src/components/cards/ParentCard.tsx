@@ -13,17 +13,17 @@ export default function ParentCard({
   position,
   description,
 }: {
-  name: string
+  name?: string | null
   src: string
-  position: string
-  description: string
+  position?: string | null
+  description?: string | null
 }) {
   return (
     <Card className="shadow-xs sm:w-lg flex h-64">
       <div className="relative hidden h-full w-1/3 sm:block">
         <Image
           className="rounded-l-md"
-          alt={name}
+          alt={name ?? ""}
           src={src}
           sizes="171px"
           fill
