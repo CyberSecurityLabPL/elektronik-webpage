@@ -1,5 +1,9 @@
 import Link from "next/link"
-import type { TimetableEntry, TimetableRef, TimetableType } from "./types"
+import type {
+  TimetableEntry,
+  TimetableRef,
+  TimetableType,
+} from "@/lib/timetable"
 
 const MAX_LINK_LENGTH = 12
 
@@ -75,7 +79,7 @@ export function TimetableLink({ item }: { item: TimetableRef }) {
 
   return (
     <Link
-      href={`/plan?id=${item.id}`}
+      href={`/plan2?id=${item.id}`}
       title={title}
       className="text-left text-xs font-medium text-muted-foreground underline underline-offset-2 hover:text-primary md:font-normal md:text-primary-foreground"
     >

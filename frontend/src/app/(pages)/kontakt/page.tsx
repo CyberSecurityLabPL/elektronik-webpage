@@ -22,7 +22,6 @@ export const metadata: Metadata = {
     "kontakt",
     "elektronik",
     "ckziu",
-    "zseis",
     "informacje",
     "adres",
     "lokalizacja",

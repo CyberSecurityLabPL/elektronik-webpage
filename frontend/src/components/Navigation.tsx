@@ -10,42 +10,25 @@ import {
 } from "@/components/ui/navigation-menu"
 import type { NavGroup, NavLink } from "@/lib/navigation"
 import { cn } from "@/lib/utils"
-import { ChevronDown, ExternalLink } from "lucide-react"
+import { ExternalLink } from "lucide-react"
 import Link from "next/link"
-import { usePathname } from "next/navigation"
-import { forwardRef, useEffect, useEffectEvent, useState } from "react"
+import { forwardRef, useRef } from "react"
 import { Badge } from "./ui/badge"
-import { Button } from "./ui/button"
-import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover"
+
+const MAX_VISIBLE_GROUPS = 5
 
 export function Navigation({ groups }: { groups: NavGroup[] }) {
-  const pathname = usePathname()
-  const [isOpen, setIsOpen] = useState(false)
-
-  const closePopover = useEffectEvent(() => {
-    setIsOpen(false)
-  })
-
-  useEffect(() => {
-    closePopover()
-  }, [pathname])
-
   const visibleGroups = groups.slice(0, MAX_VISIBLE_GROUPS)
   const moreGroups = groups.slice(MAX_VISIBLE_GROUPS)
 
   return (
-    <NavigationMenu>
+    <NavigationMenu delayDuration={100}>
       <NavigationMenuList>
         {visibleGroups.map((group) => (
           <NavigationMenuItem key={group.name}>
-            <NavigationMenuTrigger
-              onMouseEnter={() => setIsOpen(false)}
-              className="rounded-xl bg-transparent text-lg transition-[font-size] hover:bg-transparent group-data-[smaller=true]:text-base hc:text-white hover:hc:bg-white/10 hover:hc:text-white"
-            >
-              {group.name}
-            </NavigationMenuTrigger>
+            <MenuTrigger>{group.name}</MenuTrigger>
             <NavigationMenuContent className="overflow-hidden">
-              <ul className="z-99999! relative grid max-h-[452px] w-[400px] gap-3 overflow-y-auto bg-background p-4 md:w-[500px] md:grid-cols-2 lg:w-[800px]">
+              <ul className={cn(PANEL_CLASS, "grid grid-cols-2 gap-x-3")}>
                 {group.links.map((link) =>
                   link.href === "/aktualnosci" ? (
                     <NewsItem key={link.href} link={link} />
@@ -67,50 +50,10 @@ export function Navigation({ groups }: { groups: NavGroup[] }) {
         ))}
         {moreGroups.length > 0 && (
           <NavigationMenuItem>
-            <Popover open={isOpen} onOpenChange={setIsOpen}>
-              <PopoverTrigger asChild>
-                <Button
-                  variant="ghost"
-                  className="text-lg hover:bg-accent/50 group-data-[smaller=true]:text-base hc:text-white hover:hc:bg-white/10 hover:hc:text-white"
-                >
-                  Więcej
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-208 absolute -right-32 z-10 flex rounded-3xl bg-background py-6">
-                <ul className="mx-auto flex h-full w-full flex-wrap gap-8">
-                  {moreGroups.map((group) => (
-                    <li key={group.name}>
-                      <Popover>
-                        <PopoverTrigger asChild>
-                          <Button
-                            variant="ghost"
-                            className="text-lg font-medium text-foreground"
-                          >
-                            {group.name}
-                            <ChevronDown className="ml-2" />
-                          </Button>
-                        </PopoverTrigger>
-                        <PopoverContent className="space-y-4 rounded-3xl bg-background">
-                          {group.links.map((link) => (
-                            <Link
-                              key={link.href}
-                              className="flex items-center justify-between gap-4 rounded-xl p-2 text-lg font-medium text-foreground hover:bg-background-muted hover:text-accent-foreground"
-                              href={link.href}
-                              {...externalProps(link.isExternal)}
-                            >
-                              {link.name}
-                              {link.isExternal && (
-                                <ExternalLink className="min-h-6 min-w-6 text-muted-foreground" />
-                              )}
-                            </Link>
-                          ))}
-                        </PopoverContent>
-                      </Popover>
-                    </li>
-                  ))}
-                </ul>
-              </PopoverContent>
-            </Popover>
+            <MenuTrigger>Więcej</MenuTrigger>
+            <NavigationMenuContent className="overflow-hidden">
+              <MoreGroups groups={moreGroups} />
+            </NavigationMenuContent>
           </NavigationMenuItem>
         )}
       </NavigationMenuList>
@@ -118,7 +61,70 @@ export function Navigation({ groups }: { groups: NavGroup[] }) {
   )
 }
 
-const MAX_VISIBLE_GROUPS = 5
+/** Every panel has the same width, so it never jumps away from the cursor. */
+const PANEL_CLASS =
+  "max-h-[calc(100vh-11rem)] w-[800px] overflow-y-auto bg-background p-4"
+
+/**
+ * Menus open on hover, so by the time a visitor clicks the name the panel is
+ * usually already open. Radix would toggle it closed; with a mouse the click
+ * keeps it open instead, and the panel closes when the cursor leaves, on Esc
+ * or on a click outside. Touch and keyboard still toggle.
+ */
+function MenuTrigger({ children }: { children: string }) {
+  const pointerType = useRef<string>(undefined)
+
+  return (
+    <NavigationMenuTrigger
+      onPointerDown={(event) => {
+        pointerType.current = event.pointerType
+      }}
+      onClick={(event) => {
+        // `detail` is 0 for clicks triggered with Enter or Space.
+        const isMouse = event.detail > 0 && pointerType.current === "mouse"
+        if (isMouse && event.currentTarget.dataset.state === "open") {
+          event.preventDefault()
+        }
+      }}
+      className="rounded-xl bg-transparent text-lg transition-[font-size] hover:bg-transparent group-data-[smaller=true]:text-base hc:text-white hover:hc:bg-white/10 hover:hc:text-white"
+    >
+      {children}
+    </NavigationMenuTrigger>
+  )
+}
+
+/** Groups that don't fit in the bar, all of their links visible at once. */
+function MoreGroups({ groups }: { groups: NavGroup[] }) {
+  return (
+    <ul className={cn(PANEL_CLASS, "columns-2 gap-3")}>
+      {groups.map((group) => (
+        <li key={group.name} className="mb-4 break-inside-avoid">
+          <p className="px-3 pb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            {group.name}
+          </p>
+          <ul>
+            {group.links.map((link) => (
+              <li key={link.href}>
+                <NavigationMenuLink asChild>
+                  <Link
+                    className="outline-hidden flex items-center justify-between gap-4 rounded-md px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-background-muted focus-visible:bg-background-muted"
+                    href={link.href}
+                    {...externalProps(link.isExternal)}
+                  >
+                    {link.name}
+                    {link.isExternal && (
+                      <ExternalLink className="h-5 w-5 shrink-0 text-muted-foreground" />
+                    )}
+                  </Link>
+                </NavigationMenuLink>
+              </li>
+            ))}
+          </ul>
+        </li>
+      ))}
+    </ul>
+  )
+}
 
 const externalProps = (isExternal: boolean) =>
   isExternal ? { target: "_blank", rel: "noopener noreferrer" } : {}

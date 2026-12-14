@@ -229,6 +229,16 @@ export async function getPage(slug: string) {
   return json?.data?.[0] ?? null
 }
 
+/** Every page managed in Strapi with its content, for the site search. */
+export async function getPages() {
+  const json = await strapiFetch<{ data: S.StrapiCmsPage[] }>("/pages", {
+    query: { pagination: { pageSize: 100 } },
+    tags: ["pages"],
+  })
+
+  return json?.data ?? []
+}
+
 export const getCoursesPage = () =>
   getData<S.StrapiCoursesPage>("/courses-page", {
     query: {

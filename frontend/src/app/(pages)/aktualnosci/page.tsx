@@ -10,7 +10,7 @@ import { notFound } from "next/navigation"
 export const metadata: Metadata = {
   title: "Elektronik - Aktualności",
   description: "Zobacz najnowsze wydarzenia w naszej szkole!",
-  keywords: ["aktualnosci", "news", "ckziu", "zseis"],
+  keywords: ["aktualnosci", "news", "ckziu"],
 }
 
 interface PageParams {

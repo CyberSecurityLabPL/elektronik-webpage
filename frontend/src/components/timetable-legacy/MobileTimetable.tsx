@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils"
 import { Clock } from "lucide-react"
 import { useId, useState } from "react"
 import { lessonRefs, subjectName, TimetableLink } from "./Lesson"
-import type { TimetableSlot, TimetableType } from "./types"
+import type { TimetableSlot, TimetableType } from "@/lib/timetable"
 
 export interface TimetableDay {
   name: string

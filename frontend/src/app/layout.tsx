@@ -17,7 +17,7 @@ export const metadata: Metadata = {
   metadataBase: SITE_URL,
   title: SITE_NAME,
   description:
-    "ZSEiS Elektronik – technikum z przyszłością. Oferujemy kierunki techniczne: informatyka, programowanie, elektronika, mechanika pojazdowa i więcej. Dołącz do nas i rozwijaj pasje!",
+    "CKZiU Elektronik – technikum z przyszłością. Oferujemy kierunki techniczne: informatyka, programowanie, elektronika, mechanika pojazdowa i więcej. Dołącz do nas i rozwijaj pasje!",
   icons: { icon: "/assets/logo/logo_blue.svg" },
   openGraph: {
     siteName: SITE_NAME,

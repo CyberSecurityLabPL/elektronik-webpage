@@ -2,7 +2,7 @@ import { cn, getToday, isWeekendDay } from "@/lib/utils"
 import { formatClassName } from "./format"
 import { Lesson } from "./Lesson"
 import MobileTimetable, { type TimetableDay } from "./MobileTimetable"
-import type { TimetableData } from "./types"
+import type { TimetableData } from "@/lib/timetable"
 
 const DAY_NAMES = ["Poniedziałek", "Wtorek", "Środa", "Czwartek", "Piątek"]
 const DAY_SHORT_NAMES = ["pn.", "wt.", "śr.", "czw.", "pt."]

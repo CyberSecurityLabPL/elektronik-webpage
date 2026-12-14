@@ -6,8 +6,8 @@ import type { Metadata } from "next"
 
 export const metadata: Metadata = {
   title: "Elektronik - Galeria",
-  description: "Zobacz zdjęcia w naszej szkole!",
-  keywords: ["grafika", "zdjecia", "galeria", "ckziu", "zseis"],
+  description: "Zobacz zdjęcia z życia naszej szkoły!",
+  keywords: ["grafika", "zdjecia", "galeria", "ckziu"],
 }
 
 export default async function Page() {
@@ -16,14 +16,14 @@ export default async function Page() {
   // Only what the gallery needs is sent to the browser, not the whole
   // Strapi response with every image format.
   const photos: GalleryPhoto[] = (data?.files ?? []).flatMap((file) =>
-    file.url && file.width && file.height
+    file.mime?.startsWith("image/") && file.width && file.height
       ? {
           id: file.id,
           alt: file.alternativeText || file.caption || "",
           width: file.width,
           height: file.height,
           src: getImage(file.url),
-          preview: getImage(file.formats?.small?.url ?? file.url),
+          preview: getImage(file.formats?.large?.url ?? file.url),
           thumb: getImage(file.formats?.thumbnail?.url ?? file.url),
         }
       : []

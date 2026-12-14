@@ -1,3 +1,4 @@
+import SiteSearch from "@/components/SiteSearch"
 import { Metadata } from "next"
 
 import Image from "next/image"
@@ -14,6 +15,7 @@ export default function NotFound() {
         <h1 className="text-center text-2xl font-bold text-primary md:text-3xl">
           Nie znaleźliśmy strony, której szukasz
         </h1>
+        <SiteSearch variant="wide" className="mx-auto mt-6" />
       </div>
       <div className="relative mx-auto block aspect-square w-full max-w-lg hc:hidden">
         <Image src={"/assets/404.svg"} alt="Błąd 404" fill />
@@ -30,7 +32,11 @@ export default function NotFound() {
             <Link href="/aktualnosci">Aktualności</Link>
           </li>
           <li>
-            <Link href="/plan">Plan lekcji</Link>
+            {/* /plan is password protected: prefetching it would make the
+                browser ask for credentials on this page. */}
+            <Link href="/plan" prefetch={false}>
+              Plan lekcji
+            </Link>
           </li>
           <li>
             <Link href="/kontakt">Kontakt</Link>

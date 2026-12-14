@@ -12,11 +12,18 @@ export function proxy(req: NextRequest) {
     return NextResponse.next()
   }
 
+  // The browser shows its login prompt for any response with this header, even
+  // for a background prefetch of a link to /plan. Ask only when the visitor
+  // really opens the page; the Next.js router turns the bare 401 it gets on
+  // a client-side navigation into a full page load, which ends up here too.
+  const destination = req.headers.get("sec-fetch-dest")
+  const isPageLoad = !destination || destination === "document"
+
   return new NextResponse("Authentication required", {
     status: 401,
-    headers: {
-      "WWW-Authenticate": 'Basic realm="Elektronik", charset="UTF-8"',
-    },
+    headers: isPageLoad
+      ? { "WWW-Authenticate": 'Basic realm="Elektronik", charset="UTF-8"' }
+      : undefined,
   })
 }
 
@@ -35,5 +42,5 @@ function isAuthenticated(header: string | null) {
 }
 
 export const config = {
-  matcher: ["/plan"],
+  matcher: ["/plan", "/plan2"],
 }

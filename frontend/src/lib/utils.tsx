@@ -185,6 +185,7 @@ export function markdownToPlainText(content?: string | null, max = 220) {
     .replace(/!\[[^\]]*]\([^)]*\)/g, " ") // images
     .replace(/\[([^\]]*)]\([^)]*\)/g, "$1") // links -> text
     .replace(/<[^>]+>/g, " ") // html
+    .replace(/&nbsp;/g, " ")
     .replace(/^\s{0,3}(#{1,6}|>|[-*+]|\d+\.)\s+/gm, "") // headings, quotes, lists
     .replace(/[*_~`|]+/g, "") // emphasis, code, table pipes
     .replace(/\s+/g, " ")

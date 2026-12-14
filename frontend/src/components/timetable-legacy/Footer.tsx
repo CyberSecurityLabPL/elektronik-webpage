@@ -17,7 +17,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
 import { ChangeThemeButton } from "../ui/themeButton"
 import { formatClassName } from "./format"
-import type { TimetableListItem } from "./types"
+import type { TimetableListItem } from "@/lib/timetable"
 
 const PLACEHOLDER = "Wyszukaj..."
 
@@ -61,7 +61,7 @@ export default function Footer({
       <TimetablePicker
         groups={groups}
         value={currentId}
-        onSelect={(id) => router.push(`/plan?id=${encodeURIComponent(id)}`)}
+        onSelect={(id) => router.push(`/plan2?id=${encodeURIComponent(id)}`)}
       />
       <div className="flex items-center justify-center gap-2">
         <Button

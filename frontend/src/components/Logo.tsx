@@ -4,8 +4,8 @@ import Image from "next/image"
 export default function Logo() {
   return (
     <Image
-      src="/assets/logo/logo_zseis.png"
-      alt="ZSEiS Elektronik"
+      src="/assets/logo/logo_ckziu.png"
+      alt="CKZiU Elektronik"
       width={2163}
       height={1979}
       priority

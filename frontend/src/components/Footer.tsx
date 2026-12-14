@@ -62,29 +62,18 @@ export default function Footer({ groups }: { groups: NavGroup[] }) {
           <div className="grid gap-12 lg:grid-cols-12 lg:gap-10">
             {/* Brand */}
             <div className="flex flex-col items-start gap-5 lg:col-span-3">
-              <Link
-                href="/"
-                aria-label="Strona główna"
-                className="flex items-center gap-4"
-              >
+              <Link href="/" aria-label="Strona główna">
                 <Image
                   alt=""
-                  src="/assets/logo/logo_zseis.png"
+                  src="/assets/logo/logo_ckziu.png"
                   width={2163}
                   height={1979}
                   sizes="70px"
                   className="h-16 w-auto"
                 />
-                <Image
-                  alt=""
-                  src="/assets/logo/logo-dark.svg"
-                  width={64}
-                  height={64}
-                  className="h-16 w-16"
-                />
               </Link>
               <p className="max-w-sm text-sm leading-relaxed">
-                ZSEiS Elektronik – technikum z przyszłością. Kierunki
+                CKZiU Elektronik – technikum z przyszłością. Kierunki
                 techniczne, pasja i ludzie, z którymi warto się uczyć.
               </p>
               <ul className="flex gap-2">
@@ -120,7 +109,7 @@ export default function Footer({ groups }: { groups: NavGroup[] }) {
 
           {/* Bottom bar */}
           <div className="mt-10 flex flex-col items-center gap-4 border-t border-[#3D3D3D] py-6 text-xs sm:flex-row sm:justify-between">
-            <p>© {new Date().getFullYear()} ZSEiS Elektronik</p>
+            <p>© {new Date().getFullYear()} CKZiU Elektronik</p>
             <div className="flex items-center gap-6">
               <Link href="/autorzy" className="hover:text-[#CACACA]">
                 <ShootEffect amount={0} sparkle sparkleAmount={2} image={[]}>

@@ -44,10 +44,6 @@
     -webkit-box-orient: vertical;
     overflow: hidden;
   }
-  .lg-outer .lg-thumb-item.active,
-  .lg-outer .lg-thumb-item:hover {
-    border-color: rgb(49, 49, 241) !important;
-  }
 
   /* Scrollable areas inside the page (the page scrollbar itself is themed below) */
   div ::-webkit-scrollbar-thumb {
