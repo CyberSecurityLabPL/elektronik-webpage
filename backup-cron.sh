@@ -16,7 +16,7 @@ BACKUP_FILENAME="backup_${BACKUP_DATE}"
 DB_FILENAME="db_${BACKUP_DATE}.sqlite"
 LOG_FILE="${LOG_DIR}/strapi_backup.log"
 
-exec >> "${LOG_FILE}" 2>&1
+exec >> "${LOG_FILE}" 2>&1 < /dev/null
 
 cd "${WORKING_DIR}"
 
@@ -50,6 +50,9 @@ docker compose exec -T "${STRAPI_SERVICE}" node -e '
 ' "/tmp/${DB_FILENAME}"
 docker compose cp "${STRAPI_SERVICE}:/tmp/${DB_FILENAME}" "${BACKUP_DIR}/${DB_FILENAME}"
 gzip -f "${BACKUP_DIR}/${DB_FILENAME}"
+
+# docker cp zachowuje uprawnienia z kontenera zamiast użyć umask
+chmod 600 "${BACKUP_DIR}/${BACKUP_FILENAME}.tar.gz" "${BACKUP_DIR}/${DB_FILENAME}.gz"
 
 echo "Backup utworzony: ${BACKUP_DIR}/${BACKUP_FILENAME}.tar.gz i ${DB_FILENAME}.gz (${BACKUP_DATE})"
 
