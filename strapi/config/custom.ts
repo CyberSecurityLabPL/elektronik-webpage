@@ -1,4 +1,5 @@
-import SERVICE_ACCOUNT_KEY from "../serviceAccountKey.json";
+import fs from "fs";
+import path from "path";
 
 const NUMBER_OF_STUDENTS = 30;
 
@@ -6,7 +7,14 @@ const TOPICS = {
   COUNCIL_ARTICLES: "council-articles",
 };
 
-export { SERVICE_ACCOUNT_KEY, NUMBER_OF_STUDENTS, TOPICS };
+// Klucz Firebase czytamy dopiero w trakcie działania. Import wkompilowałby go
+// w dist/, a przez to w obraz Dockera.
+const getServiceAccountKey = () =>
+  JSON.parse(
+    fs.readFileSync(path.join(process.cwd(), "serviceAccountKey.json"), "utf8"),
+  );
+
+export { getServiceAccountKey, NUMBER_OF_STUDENTS, TOPICS };
 
 export default ({ env }) =>
   ({

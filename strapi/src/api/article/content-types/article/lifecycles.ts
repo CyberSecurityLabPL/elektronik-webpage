@@ -5,7 +5,7 @@ import { getMessaging } from "firebase-admin/messaging";
 
 import {
   CustomConfig,
-  SERVICE_ACCOUNT_KEY,
+  getServiceAccountKey,
   TOPICS,
 } from "../../../../../config/custom";
 
@@ -15,7 +15,7 @@ const { DISCORD_WEBHOOK_URL, HOST_URL } = strapi.config.get(
 
 initializeApp({
   credential: admin.credential.cert(
-    SERVICE_ACCOUNT_KEY as admin.ServiceAccount,
+    getServiceAccountKey() as admin.ServiceAccount,
   ),
 });
 
