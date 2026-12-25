@@ -65,11 +65,11 @@ export const appPromo = {
   /** Screenshots shown inside the phone mockups (portrait, ~9:19.5). */
   screens: {
     front: {
-      src: null, // TODO: np. "/landing/app-home.png"
+      src: "/landing/app-home.webp",
       alt: "Ekran główny aplikacji",
     } as LandingImage,
     back: {
-      src: null, // TODO: np. "/landing/app-plan.png"
+      src: "/landing/app-plan.webp",
       alt: "Plan lekcji w aplikacji",
     } as LandingImage,
   },

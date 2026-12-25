@@ -2,7 +2,7 @@
 import { appPromo, type LandingImage as LandingImageType } from "@/content/landing"
 import { cn } from "@/lib/utils"
 import { m } from "framer-motion"
-import { CalendarDays, CheckCircle2, Home, QrCode, Table2, Bell } from "lucide-react"
+import { CheckCircle2, QrCode } from "lucide-react"
 import Link from "next/link"
 import LandingImage from "./shared/LandingImage"
 import { DashedCurve, SwooshArrow } from "./shared/Decorations"
@@ -148,107 +148,20 @@ function Phone({
   return (
     <div
       className={cn(
-        "aspect-[9/19] w-full rounded-[2.4rem] p-[6px] shadow-[0_30px_60px_-20px_rgba(0,0,0,0.55)] transition-shadow duration-700",
+        "aspect-[9/19] w-full rounded-[14%/6.6%] p-[6px] shadow-[0_30px_60px_-20px_rgba(0,0,0,0.55)] transition-shadow duration-700",
         variant === "dark" ? "bg-zinc-900" : "bg-zinc-800",
         className
       )}
     >
       <div
         className={cn(
-          "relative h-full w-full overflow-hidden rounded-[2rem]",
+          "relative h-full w-full overflow-hidden rounded-[12%/5.5%]",
           variant === "dark" ? "bg-zinc-900" : "bg-white"
         )}
       >
-        {image.src ? (
-          <LandingImage image={image} sizes="220px" />
-        ) : variant === "dark" ? (
-          <MockHomeScreen />
-        ) : (
-          <MockPlanScreen />
-        )}
+        <LandingImage image={image} sizes="240px" />
         {/* notch */}
         <div className="absolute left-1/2 top-2 h-[14px] w-[34%] -translate-x-1/2 rounded-full bg-black" />
-      </div>
-    </div>
-  )
-}
-
-/** Simplified app UI shown until a real screenshot is provided. */
-function MockHomeScreen() {
-  return (
-    <div aria-hidden="true" className="flex h-full flex-col gap-2.5 px-3 pb-3 pt-9 text-white">
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="text-[8px] text-white/50">Dzień dobry,</p>
-          <p className="text-xs font-semibold">Uczeń</p>
-        </div>
-        <div className="flex h-6 w-6 items-center justify-center rounded-full bg-white/10">
-          <Bell className="h-3 w-3" />
-        </div>
-      </div>
-      <div className="flex items-center justify-between rounded-xl bg-white/10 px-2.5 py-2">
-        <p className="text-[8px] leading-tight text-white/70">
-          Do końca lekcji
-          <br />
-          zostało
-        </p>
-        <p className="text-sm font-bold text-violet-300">14 min</p>
-      </div>
-      <div className="rounded-xl bg-orange-400 p-2.5">
-        <p className="text-[8px] font-semibold text-black/70">Ogłoszenie</p>
-        <p className="mt-1 text-[9px] font-medium leading-tight text-black">
-          Sukces uczniów w konkursie przedmiotowym
-        </p>
-      </div>
-      <p className="text-[8px] text-white/50">Aktualności</p>
-      <div className="flex-1 rounded-xl bg-lime-400 p-2.5">
-        <p className="text-[9px] font-semibold leading-tight text-black">
-          Dzień otwarty w Elektroniku
-        </p>
-        <div className="mt-2 space-y-1">
-          <div className="h-1 w-full rounded bg-black/15" />
-          <div className="h-1 w-4/5 rounded bg-black/15" />
-          <div className="h-1 w-3/5 rounded bg-black/15" />
-        </div>
-      </div>
-      <div className="flex items-center justify-around rounded-xl bg-white/5 py-1.5 text-white/50">
-        <Table2 className="h-3 w-3" />
-        <CalendarDays className="h-3 w-3" />
-        <span className="rounded-full bg-violet-500/40 p-1 text-white">
-          <Home className="h-3 w-3" />
-        </span>
-        <Bell className="h-3 w-3" />
-      </div>
-    </div>
-  )
-}
-
-function MockPlanScreen() {
-  const lessons = ["Matematyka", "J. polski", "Programowanie", "Fizyka", "J. angielski", "Elektronika"]
-  return (
-    <div aria-hidden="true" className="flex h-full flex-col px-3 pb-3 pt-9 text-zinc-900">
-      <p className="text-sm font-semibold">Plan lekcji</p>
-      <div className="mt-2 flex gap-1">
-        {["Pon", "Wt", "Śr", "Czw", "Pt"].map((d, i) => (
-          <span
-            key={d}
-            className={cn(
-              "flex-1 rounded-md py-1 text-center text-[7px] font-medium",
-              i === 1 ? "bg-[#354dfc] text-white" : "bg-zinc-100 text-zinc-500"
-            )}
-          >
-            {d}
-          </span>
-        ))}
-      </div>
-      <div className="mt-2 flex flex-1 flex-col gap-1.5">
-        {lessons.map((l, i) => (
-          <div key={l} className="flex items-center gap-2 rounded-lg border border-zinc-100 px-2 py-1.5">
-            <span className="text-[8px] font-semibold text-zinc-400">{i + 1}</span>
-            <span className="text-[8px] font-medium">{l}</span>
-            <span className="ml-auto text-[7px] text-zinc-400">s. {101 + i * 7}</span>
-          </div>
-        ))}
       </div>
     </div>
   )
