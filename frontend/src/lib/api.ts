@@ -42,8 +42,6 @@ interface FetchOptions {
   revalidate?: number
   /** Cache tags, so a Strapi webhook can revalidate content on demand. */
   tags?: string[]
-  /** `api` → `/api/*` (content API), `root` → custom plugin routes. */
-  base?: "api" | "root"
 }
 
 function stringifyQuery(query: Query) {
@@ -70,11 +68,10 @@ function stringifyQuery(query: Query) {
  */
 async function strapiFetch<T>(
   path: string,
-  { query, revalidate = REVALIDATE, tags, base = "api" }: FetchOptions = {}
+  { query, revalidate = REVALIDATE, tags }: FetchOptions = {}
 ): Promise<T | null> {
   const search = query ? `?${stringifyQuery(query)}` : ""
-  const prefix = base === "api" ? "/api" : ""
-  const url = `${strapiInternalUrl}${prefix}${path}${search}`
+  const url = `${strapiInternalUrl}/api${path}${search}`
 
   const request = (withKey: boolean) =>
     fetch(url, {
@@ -297,10 +294,10 @@ export const getCoursesPage = () =>
   getData<S.StrapiCoursesPage>("/courses-page", {
     query: {
       populate: {
-        seo: { populate: true },
+        seo: true,
         course_groups: {
           populate: {
-            courses: { populate: { file: { populate: true } } },
+            courses: { populate: { file: true } },
           },
         },
       },
@@ -349,11 +346,7 @@ export const getGraduates = () =>
   getData<S.StrapiGraduatePage>("/graduate-page", { tags: ["graduate-page"] })
 
 export const getImages = () =>
-  strapiFetch<{ files?: S.StrapiMedia[] }>("/file-system/docs/gallery", {
-    base: "root",
-    query: { populate: "*" },
-    tags: ["gallery"],
-  })
+  getData<S.StrapiMedia[]>("/gallery", { tags: ["gallery"] })
 
 /* --------------------------------- Sitemap -------------------------------- */
 

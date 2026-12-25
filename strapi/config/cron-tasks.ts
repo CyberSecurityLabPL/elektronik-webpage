@@ -1,62 +1,46 @@
-import { NUMBER_OF_STUDENTS } from "./custom";
+const TIME_ZONE = "Europe/Warsaw";
+
+// O północy w Polsce w UTC jest jeszcze poprzedni dzień, więc datę trzeba
+// policzyć w polskiej strefie. Locale "sv-SE" daje format YYYY-MM-DD.
+const getToday = () =>
+  new Intl.DateTimeFormat("sv-SE", { timeZone: TIME_ZONE }).format(new Date());
 
 export default {
-  luckyNumber: {
-    task: async ({ strapi }) => {
-      try {
-        const randomNumber = Math.floor(Math.random() * NUMBER_OF_STUDENTS) + 1;
-
-        await strapi.documents("api::lucky-number.lucky-number").update({
-          documentId: "__TODO__",
-
-          data: {
-            value: randomNumber,
-          },
-        });
-
-        strapi.log.info(`Updated lucky number to: ${randomNumber}`);
-      } catch (error) {
-        strapi.log.error("Error updating lucky number:", error);
-      }
-    },
-    options: {
-      rule: "0 0 * * *",
-    },
-  },
   dailySubstitution: {
     task: async ({ strapi }) => {
       try {
-        if (new Date().getDay() === 0 || new Date().getDay() === 6) {
+        const date = getToday();
+        const weekday = new Date(date).getUTCDay();
+
+        if (weekday === 0 || weekday === 6) {
           strapi.log.info("Skipping daily substitution task on weekends");
           return;
         }
+
         const existingSubstitution = await strapi
           .documents("api::substitution.substitution")
-          .findOne({
-            where: {
-              date: new Date().toISOString().slice(0, 10), // current date in YYYY-MM-DD format
-            },
-          });
+          .findFirst({ filters: { date } });
 
         if (existingSubstitution) {
-          strapi.log.info("Daily substitution entry already exists");
+          strapi.log.info(`Substitution entry for ${date} already exists`);
           return;
         }
 
         await strapi.documents("api::substitution.substitution").create({
           data: {
-            date: new Date().toISOString().slice(0, 10), // current date in YYYY-MM-DD format
+            date,
             substitutions: "", // empty markdown content
           },
         });
 
-        strapi.log.info("Created a new daily substitution entry");
+        strapi.log.info(`Created a substitution entry for ${date}`);
       } catch (error) {
         strapi.log.error("Error creating daily substitution entry:", error);
       }
     },
     options: {
       rule: "0 0 * * *",
+      tz: TIME_ZONE,
     },
   },
 };

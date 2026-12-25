@@ -1,7 +1,4 @@
 export default ({ env }) => ({
-  "file-system": {
-    enabled: true,
-  },
   email: {
     config: {
       provider: 'sendmail',

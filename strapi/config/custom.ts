@@ -1,8 +1,6 @@
 import fs from "fs";
 import path from "path";
 
-const NUMBER_OF_STUDENTS = 30;
-
 const TOPICS = {
   COUNCIL_ARTICLES: "council-articles",
 };
@@ -14,7 +12,7 @@ const getServiceAccountKey = () =>
     fs.readFileSync(path.join(process.cwd(), "serviceAccountKey.json"), "utf8"),
   );
 
-export { getServiceAccountKey, NUMBER_OF_STUDENTS, TOPICS };
+export { getServiceAccountKey, TOPICS };
 
 export default ({ env }) =>
   ({

@@ -1,14 +1,12 @@
 export default [
   'strapi::logger',
   'strapi::errors',
-  'strapi::security',
-  {	
+  {
     name: 'strapi::security',
     config: {
       contentSecurityPolicy: {
         useDefaults: true,
         directives: {
-          'connect-src': ["'self'", 'http:'],
           'img-src': ["'self'", 'data:', 'blob:', 'http://www.zseis.zgora.pl'],
           'media-src': ["'self'", 'data:', 'blob:', 'http://www.zseis.zgora.pl'],
           upgradeInsecureRequests: null,
@@ -16,7 +14,14 @@ export default [
       },
     },
   },
-  'strapi::cors',
+  {
+    name: 'strapi::cors',
+    config: {
+      // Publiczne API może czytać każda strona, ale bez ciasteczek panelu.
+      origin: '*',
+      credentials: false,
+    },
+  },
   'strapi::poweredBy',
   'strapi::query',
   'strapi::body',

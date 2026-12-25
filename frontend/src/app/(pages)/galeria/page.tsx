@@ -11,11 +11,11 @@ export const metadata: Metadata = {
 }
 
 export default async function Page() {
-  const data = await getImages()
+  const images = await getImages()
 
   // Only what the gallery needs is sent to the browser, not the whole
   // Strapi response with every image format.
-  const photos: GalleryPhoto[] = (data?.files ?? []).flatMap((file) =>
+  const photos: GalleryPhoto[] = (images ?? []).flatMap((file) =>
     file.mime?.startsWith("image/") && file.width && file.height
       ? {
           id: file.id,
