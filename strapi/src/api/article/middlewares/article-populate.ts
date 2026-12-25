@@ -11,17 +11,12 @@ const populate = {
         metaImage: true,
       },
     },
-    redirect: {
-      populate: true,
-    },
+    redirect: true,
   },
 };
 
 export default (config, { strapi }: { strapi: any }) => {
-  // Add your own logic here.
   return async (ctx, next) => {
-    strapi.log.info("In jobs-page-populate middleware.");
-
     ctx.query = {
       ...populate,
       ...ctx.query,

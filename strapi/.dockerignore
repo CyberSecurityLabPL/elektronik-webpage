@@ -1,5 +1,4 @@
 node_modules
-src/plugins/strapi-plugin-ckeditor
 .git
 .gitignore
 

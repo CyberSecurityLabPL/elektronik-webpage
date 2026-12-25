@@ -1,12 +1,9 @@
 # Use a more specific base image
-FROM node:20-alpine
+FROM node:24-alpine
 
 # Set NODE_ENV
 ARG NODE_ENV=production
 ENV NODE_ENV=${NODE_ENV}
-
-# Public Strapi URL, baked into the admin panel during the build
-ARG HOST_URL=https://api.elektronik.zgora.pl
 
 RUN apk add --no-cache tzdata
 
@@ -21,6 +18,10 @@ RUN npm ci --verbose
 
 # Copy app source
 COPY . .
+
+# Public Strapi URL, baked into the admin panel during the build. Declared after
+# npm ci, so changing it does not reinstall the packages.
+ARG HOST_URL=https://api.elektronik.zgora.pl
 
 RUN echo "NODE_ENV during build = $NODE_ENV"
 

@@ -37,9 +37,7 @@ export default {
     }
   },
   async afterUpdate(event) {
-    console.log("triggered");
     const { result } = event;
-    console.log(result);
     // Jeśli nie jest opublikowany to nic nie rób
     // na v4 afterUpdate nie jest wykonany dopóki nie ma publisha
     if (!result.publishedAt) return;
@@ -204,8 +202,5 @@ export default {
         return;
       }
     }
-
-    console.log("Opublikowano artykuł:", result);
-    console.log(new Date());
   },
 };

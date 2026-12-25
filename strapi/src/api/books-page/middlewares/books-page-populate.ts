@@ -13,17 +13,12 @@ const populate = {
         },
       },
     },
-    seo: {
-      populate: true,
-    },
+    seo: true,
   },
 };
 
 export default (config, { strapi }: { strapi: any }) => {
-  // Add your own logic here.
   return async (ctx, next) => {
-    strapi.log.info("In books-page-population middleware.");
-
     ctx.query = {
       ...populate,
       ...ctx.query,
