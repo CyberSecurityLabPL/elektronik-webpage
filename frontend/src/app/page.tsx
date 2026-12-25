@@ -10,20 +10,23 @@ import News from "@/components/landingpage/News"
 import Programs from "@/components/landingpage/Programs"
 import Stats from "@/components/landingpage/Stats"
 import WhyUs from "@/components/landingpage/WhyUs"
-import { getLandingPage, getNavigation } from "@/lib/api"
+import { getLandingPage } from "@/lib/api"
+import { seoToMetadata } from "@/lib/metadata"
+import { getSiteNavigation } from "@/lib/navigation"
 import { getSectionDataByName } from "@/lib/utils"
 import type { Metadata } from "next"
 
-export const dynamic = "force-dynamic"
+// Most landing sections have static fallbacks, so a CMS outage should not
+// replace the whole page with an error screen.
+const getLandingPageSafe = () =>
+  getLandingPage().catch((error) => {
+    console.error(error)
+    return null
+  })
 
 export async function generateMetadata(): Promise<Metadata> {
-  const data = await getLandingPage()
-
-  return {
-    title: data?.seo?.metaTitle,
-    description: data?.seo?.metaDescription,
-    keywords: data?.seo?.keywords,
-  }
+  const data = await getLandingPageSafe()
+  return seoToMetadata(data?.seo)
 }
 
 /**
@@ -34,10 +37,9 @@ export async function generateMetadata(): Promise<Metadata> {
  */
 export default async function Home() {
   const [data, navigation] = await Promise.all([
-    getLandingPage(),
-    getNavigation(),
+    getLandingPageSafe(),
+    getSiteNavigation(),
   ])
-  const { link_groups: navItems, ...additionalLinks } = navigation ?? {}
 
   const hero = data ? getSectionDataByName("hero", data) : null
   const news = data ? getSectionDataByName("news", data) : null
@@ -48,7 +50,7 @@ export default async function Home() {
     ? {
         "@context": "https://schema.org",
         "@type": "FAQPage",
-        mainEntity: faq.questions.map((item: any) => ({
+        mainEntity: faq.questions.map((item) => ({
           "@type": "Question",
           name: item.question,
           acceptedAnswer: {
@@ -67,7 +69,7 @@ export default async function Home() {
           dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
         />
       )}
-      <Navbar navItems={navItems} additionalLinks={additionalLinks} />
+      <Navbar navigation={navigation} />
       <main className="flex w-full flex-col items-center overflow-x-hidden">
         <Hero data={hero} />
         <News data={news} />
@@ -79,7 +81,7 @@ export default async function Home() {
         {map && <Map data={map} />}
         {faq && <Faq data={faq} />}
       </main>
-      <Footer />
+      <Footer groups={navigation.groups} />
     </PageWrapper>
   )
 }

@@ -2,98 +2,78 @@ import markdownOptions from "@/components/markdown/MarkdownOptions"
 import PageEnterAnimation from "@/components/PageEnterAnimation"
 import { Separator } from "@/components/ui/separator"
 import { getArticle } from "@/lib/api"
-import { openGraphImage } from "@/lib/shared-metadata"
+import { DEFAULT_OG_IMAGE, SITE_NAME, seoToMetadata } from "@/lib/metadata"
 import {
+  ARTICLE_AUTHOR,
   calcTimeDifference,
   formatDate,
-  getAuthor,
+  getDate,
   getImage,
-  renderMarkdown,
+  markdownToPlainText,
 } from "@/lib/utils"
+import { renderMarkdown } from "@/lib/markdown"
 import { CalendarPlus, LucideIcon, PencilLine, User } from "lucide-react"
 import { Metadata } from "next"
 import Image from "next/image"
 import { notFound } from "next/navigation"
 
-export const dynamic = "force-dynamic"
-
 type Props = {
   params: Promise<{ article: string }>
 }
 
-const notFoundMetadata: Metadata = {
-  title: "Nie znaleziono artykułu",
-  description: "Nie znaleziono artykułu.",
-}
-
 export async function generateMetadata(props: Props): Promise<Metadata> {
-  const params = await props.params
-  const res = await getArticle(params.article)
-  const seo = res?.data?.seo
+  const { article: id } = await props.params
+  // `null` = no such article, `undefined` = the CMS request failed
+  const article = await getArticle(id).catch(() => undefined)
 
-  if (!res.data) return notFoundMetadata
+  if (article === null) return { title: "Nie znaleziono artykułu" }
+  if (!article) return { title: "Elektronik - Aktualności" }
 
-  const defaultMetadata: Metadata = {
-    metadataBase: new URL(process.env.NEXT_PUBLIC_BASE_URL!),
-    title: res.data?.title,
-    description: res.data?.content?.slice(0, 300) ?? "dsa",
+  const description =
+    article.description?.trim() || markdownToPlainText(article.content, 200)
+
+  return seoToMetadata(article.seo, {
+    title: article.title,
+    description,
     keywords: ["artykuł", "news", "ckziu", "post", "elektronik"],
     openGraph: {
-      ...openGraphImage,
+      type: "article",
+      siteName: SITE_NAME,
+      title: article.title,
+      description,
+      publishedTime: getDate(article),
       images: [
-        {
-          url: `/default/thumbnail.svg`,
-          width: 640,
-          height: 360,
-        },
+        article.image?.url
+          ? {
+              url: getImage(article.image.url),
+              width: article.image.width ?? undefined,
+              height: article.image.height ?? undefined,
+            }
+          : DEFAULT_OG_IMAGE,
       ],
     },
-  }
-
-  if (seo)
-    return {
-      title: seo.metaTitle,
-      description: seo.metaDescription,
-      keywords: seo.keywords,
-      openGraph: {
-        ...openGraphImage,
-        images: [
-          {
-            url:
-              seo.metaImage?.formats?.thumbnail?.url ??
-              `${process.env.NEXT_PUBLIC_BASE_URL!}/default/thumbnail.svg`,
-            width: 640,
-            height: 360,
-          },
-        ],
-      },
-    }
-
-  return defaultMetadata
+  })
 }
 
-export default async function Page(props: {
-  params: Promise<{ article: string }>
-}) {
-  const params = await props.params
-  const res = await getArticle(params.article)
+export default async function Page(props: Props) {
+  const { article: id } = await props.params
+  const article = await getArticle(id)
 
-  const article = res?.data ? res.data : null
-  const image = article?.image
+  if (!article) notFound()
 
-  if (!article) {
-    notFound()
-  }
+  const image = article.image
+  const author = ARTICLE_AUTHOR
 
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Article",
-    name: article?.title,
-    image: getImage(article?.image?.url),
-    description: article?.description,
+    headline: article.title,
+    image: image?.url ? getImage(image.url) : undefined,
+    description: article.description || undefined,
+    datePublished: getDate(article),
+    dateModified: article.updatedAt,
+    author: { "@type": "Organization", name: author },
   }
-  const author = getAuthor(article)
-  const hasImage = image && Object.keys(image).length !== 0
 
   return (
     <PageEnterAnimation>
@@ -102,43 +82,42 @@ export default async function Page(props: {
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
-        {hasImage ? (
+        {image?.url ? (
           <div className="aspect-5/2 sm:aspect-3/1 relative w-full">
             <Image
               className="m-0! object-contain"
               fill
-              alt={"xd"}
-              src={getImage(article?.image?.url)}
-              quality={100}
+              priority
+              sizes="(min-width: 1536px) 1536px, 100vw"
+              alt={image.alternativeText || article.title}
+              src={getImage(image.url)}
             />
           </div>
         ) : (
           <div className="my-8"></div>
         )}
         <div className="relative flex w-full flex-col items-center gap-4 rounded bg-background px-6 py-8 md:px-12">
-          {/* ARTICLE INFO */}
-
           <h1 className="no-underline! flex w-full justify-start text-left text-xl font-semibold sm:text-3xl">
-            {article?.title}
+            {article.title}
           </h1>
           <div className="flex w-full flex-col items-start gap-2">
-            {article?.customDate ? (
+            {article.customDate ? (
               <InfoLabel
                 Icon={CalendarPlus}
-                content={formatDate(article?.customDate)}
+                content={formatDate(article.customDate)}
               />
             ) : (
               <>
                 <InfoLabel
                   Icon={CalendarPlus}
-                  content={formatDate(article?.publishedAt)}
+                  content={formatDate(article.publishedAt)}
                 />
-                {article?.updatedAt &&
-                  calcTimeDifference(article?.publishedAt, article?.updatedAt) >
+                {article.publishedAt &&
+                  calcTimeDifference(article.publishedAt, article.updatedAt) >
                     10 && (
                     <InfoLabel
                       Icon={PencilLine}
-                      content={formatDate(article?.updatedAt)}
+                      content={formatDate(article.updatedAt)}
                     />
                   )}
               </>
@@ -147,12 +126,10 @@ export default async function Page(props: {
           </div>
 
           <Separator />
-
-          {/* ARTICLE CONTENT */}
         </div>
         <div className="relative w-full bg-background p-6 pt-0 md:p-12 md:pt-0">
-          <div className="prose-p:text-pretty! prose prose-sm prose-blue self-start overflow-x-auto text-xs sm:prose-base lg:prose-lg xl:prose-xl 2xl:prose-2xl hc:text-foreground prose-a:hc:text-primary prose-strong:hc:text-foreground sm:text-base">
-            {article?.content
+          <div className="prose-p:text-pretty! prose prose-sm prose-blue self-start overflow-x-auto sm:prose-base lg:prose-lg xl:prose-xl 2xl:prose-2xl hc:text-foreground prose-a:hc:text-primary prose-strong:hc:text-foreground">
+            {article.content
               ? renderMarkdown(article.content, markdownOptions)
               : "Pusty artykuł"}
           </div>

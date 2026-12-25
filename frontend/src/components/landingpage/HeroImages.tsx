@@ -1,16 +1,13 @@
 "use client"
 import { getImage } from "@/lib/utils"
+import type { StrapiMedia } from "@/lib/strapi-types"
 import { cn } from "@/lib/utils"
 import Autoplay from "embla-carousel-autoplay"
 import useEmblaCarousel from "embla-carousel-react"
 import Image from "next/image"
 import { useCallback, useEffect, useMemo, useState } from "react"
 
-type ImageProp = {
-  name: string
-  alternativeText: string | null
-  url: string
-}
+type ImageProp = Pick<StrapiMedia, "url" | "name" | "alternativeText">
 
 /** Embla needs enough slides to loop smoothly – repeat the set if needed. */
 const MIN_SLIDES = 10
@@ -33,7 +30,13 @@ export function HeroImages({ images }: { images: ImageProp[] }) {
     () =>
       reduceMotion
         ? []
-        : [Autoplay({ delay: 3000, stopOnInteraction: false, stopOnMouseEnter: true })],
+        : [
+            Autoplay({
+              delay: 3000,
+              stopOnInteraction: false,
+              stopOnMouseEnter: true,
+            }),
+          ],
     [reduceMotion]
   )
 
@@ -79,7 +82,7 @@ export function HeroImages({ images }: { images: ImageProp[] }) {
           {slides.map((image, index) => (
             <div
               key={`hero-image-${index}`}
-              className="min-w-0 shrink-0 grow-0 basis-[72%] pl-4 xs:basis-[60%] sm:basis-[40%] sm:pl-6 md:basis-[31%] lg:basis-[23%] xl:basis-[19.5%]"
+              className="xs:basis-[60%] min-w-0 shrink-0 grow-0 basis-[72%] pl-4 sm:basis-[40%] sm:pl-6 md:basis-[31%] lg:basis-[23%] xl:basis-[19.5%]"
               aria-hidden={index >= images.length ? true : undefined}
             >
               <div className="rounded-[1.75rem] border border-slate-100 bg-slate-50 p-2.5 shadow-[0_10px_30px_-18px_rgba(15,23,42,0.35)] hc:border-none hc:bg-background-muted hc:shadow-none sm:p-3">

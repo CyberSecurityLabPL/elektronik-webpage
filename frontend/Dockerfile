@@ -19,9 +19,8 @@ FROM base AS deps
 # Copy dependency files
 COPY bun.lock package.json ./
 
-# Install dependencies with Bun
-# RUN bun install --frozen-lockfile
-RUN bun install
+# Install exactly what bun.lock describes
+RUN bun install --frozen-lockfile
 
 # -----------------------------
 # Builder
@@ -34,6 +33,9 @@ WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
+# .env is not part of the build context (see .dockerignore)
+ENV OUTPUT=standalone
+
 # Build your Next.js app using Bun
 RUN bun run build
 
@@ -44,6 +46,9 @@ FROM base AS runner
 
 WORKDIR /app
 ENV NODE_ENV=production
+# Dates are formatted for Europe/Warsaw explicitly in the code; this keeps
+# server logs and any remaining local-time code consistent with it.
+ENV TZ=Europe/Warsaw
 
 # Add dedicated non-root user
 RUN groupadd --system --gid 1001 nodejs \

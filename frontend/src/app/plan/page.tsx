@@ -1,114 +1,149 @@
-import Footer from "@/components/timetable/Footer"
-import Headbar from "@/components/timetable/Headbar"
-import Timetable from "@/components/timetable/Timetable"
-import { buttonVariants } from "@/components/ui/button"
-import { REVALIDATE, timetableConfig } from "@/config"
-import { validateTimetableSearchParams } from "@/lib/utils"
+import { FILTERS_COOKIE, parseFilters } from "@/components/plan/filters"
+import {
+  applyFilter,
+  getInitialDay,
+  NO_FILTER,
+  getSchoolWeek,
+  planTitle,
+  toPlan,
+  toPlanItem,
+  toPlanItems,
+  toSchoolTime,
+} from "@/components/plan/model"
+import { parsePins, PINS_COOKIE } from "@/components/plan/pins"
+import { PlanProvider } from "@/components/plan/PlanContext"
+import { PlanPage, PlanStart } from "@/components/plan/PlanPage"
+import PlanUnavailable from "@/components/plan/PlanUnavailable"
+import { getLuckyNumber } from "@/lib/api"
+import {
+  getTimetable,
+  getTimetableList,
+  getTimetableValidDate,
+} from "@/lib/timetable"
+import { formatStrapiDate } from "@/lib/utils"
+import type { Metadata } from "next"
+import { cookies } from "next/headers"
 import Link from "next/link"
 
-const initialId = timetableConfig.initialId
+type Props = {
+  searchParams: Promise<{ id?: string | string[] }>
+}
 
-export const dynamic = "force-dynamic"
+/** The requested timetable or the first pinned one. */
+async function resolvePlan(searchParams: Props["searchParams"]) {
+  const [{ id: requestedId }, cookieStore, list] = await Promise.all([
+    searchParams,
+    cookies(),
+    getTimetableList(),
+  ])
+  const pins = parsePins(cookieStore.get(PINS_COOKIE)?.value)
+  const filters = parseFilters(cookieStore.get(FILTERS_COOKIE)?.value)
+  const exists = (id: unknown) => list.some((item) => item.id === id)
+  const id = requestedId ?? pins.find(exists)
 
-const page = async (props: {
-  searchParams?: Promise<{ [key: string]: string | string[] | undefined }>
-}) => {
-  const searchParams = await props.searchParams
-  let idToPass = initialId
-
-  const areParamsValid = validateTimetableSearchParams(searchParams)
-
-  if (areParamsValid) {
-    idToPass = searchParams!["id"] as string
-  }
-
-  try {
-    const timetableInfoRes = await fetch(
-      `${process.env.TIMETABLE_API_URL!}/info`
-    )
-
-    const timetableInfoData = await timetableInfoRes.json()
-
-    const isIdValid = timetableInfoData.some(
-      (item: { id: string }) => item.id === idToPass
-    )
-
-    if (!isIdValid) idToPass = initialId
-
-    const targetRes = await fetch(
-      `${process.env.TIMETABLE_API_URL!}/timetables/${idToPass}`
-    )
-
-    const targetData = await targetRes.json()
-
-    let name = targetData.name
-    const group = name.slice(0, 3)
-    const regexPattern = /^\d[A-Z][a-z]$/
-    if (regexPattern.test(group)) {
-      name = name
-        .split(" ")
-        .map((word: string, index: number) =>
-          index === 1 ? word.slice(1) : word
-        )
-        .join(" ")
-    }
-    const timetableValidDateRes = await fetch(
-      `${process.env.TIMETABLE_API_URL!}/validDate`
-    )
-    const timetableValidDate = await timetableValidDateRes.json()
-    return (
-      <div className="flex h-full flex-col">
-        <Headbar name={name} />
-        <div className="relative grid grow place-items-center">
-          <Timetable data={targetData} />
-          <div className="absolute bottom-0 left-0 w-1/3 p-1 text-xs sm:w-auto md:text-base">
-            Plan obowiązuje od:{" "}
-            <span className="font-medium text-primary">
-              {timetableValidDate.date}
-            </span>
-          </div>
-          <div className="absolute bottom-0 right-0 w-1/3 p-1 text-right text-xs sm:w-auto sm:text-center md:text-base">
-            Wolisz stary wygląd planu?{" "}
-            <Link
-              href={
-                process.env.VULCAN_TIMETABLE_URL ??
-                "https://zseis.zgora.pl/plan"
-              }
-              className="text-primary-foreground underline"
-            >
-              Kliknij tutaj
-            </Link>
-          </div>
-        </div>
-        <Footer timetableItems={timetableInfoData} />
-      </div>
-    )
-  } catch (error) {
-    console.error(error)
-
-    return (
-      <div className="grid h-screen w-screen place-items-center">
-        <div className="flex flex-col gap-4">
-          <span>
-            Nie udało się pobrać planu zajęć. Spróbuj skorzystać ze{" "}
-            <Link
-              href={
-                process.env.VULCAN_TIMETABLE_URL ??
-                "https://zseis.zgora.pl/plan"
-              }
-              className="text-primary-foreground underline"
-            >
-              starego planu
-            </Link>
-            .
-          </span>
-          <Link href={"/"} className={buttonVariants({ variant: "secondary" })}>
-            Powrót na strone główną.
-          </Link>
-        </div>
-      </div>
-    )
+  return {
+    list,
+    pins,
+    filters,
+    requestedId,
+    current: list.find((i) => i.id === id),
   }
 }
 
-export default page
+export async function generateMetadata(props: Props): Promise<Metadata> {
+  const current = await resolvePlan(props.searchParams)
+    .then((plan) => plan.current)
+    .catch(() => undefined)
+
+  return {
+    title: current
+      ? `Plan lekcji ${planTitle(toPlanItem(current))} - Elektronik`
+      : "Elektronik - Plan lekcji",
+    description: "Plan lekcji CKZiU Elektronik",
+  }
+}
+
+async function loadPage(searchParams: Props["searchParams"]) {
+  const { list, pins, filters, requestedId, current } =
+    await resolvePlan(searchParams)
+  const items = toPlanItems(list)
+  if (!current)
+    return { items, pins, filters, notFound: requestedId !== undefined }
+
+  const [timetable, validDate, luckyNumber] = await Promise.all([
+    getTimetable(current.id),
+    getTimetableValidDate(),
+    getLuckyNumber(),
+  ])
+  const timestamp = Date.now()
+  const now = toSchoolTime(timestamp)
+  const plan = toPlan(timetable, items, getSchoolWeek(now))
+
+  const filter = filters[current.id] ?? NO_FILTER
+
+  return {
+    items,
+    pins,
+    filters,
+    plan,
+    timestamp,
+    initialDay: getInitialDay(applyFilter(plan, filter), now),
+    validFrom: validDate.date,
+    // It is drawn every day, an older one is not valid any more.
+    luckyNumber:
+      luckyNumber && formatStrapiDate(luckyNumber.updatedAt) === now.date
+        ? luckyNumber.value
+        : null,
+  }
+}
+
+export default async function Page({ searchParams }: Props) {
+  const data = await loadPage(searchParams).catch((error) => {
+    console.error(error)
+    return null
+  })
+
+  if (!data) return <PlanUnavailable />
+
+  return (
+    <PlanProvider initialPins={data.pins} initialFilters={data.filters}>
+      {data.plan ? (
+        <PlanPage
+          plan={data.plan}
+          items={data.items}
+          initialDay={data.initialDay}
+          timestamp={data.timestamp}
+        >
+          <footer className="flex flex-wrap gap-x-6 gap-y-1 border-t px-4 py-4 text-sm text-muted-foreground hc:border-white/40 lg:px-6">
+            <p>
+              Obowiązuje od{" "}
+              <span className="font-medium text-foreground">
+                {data.validFrom}
+              </span>
+            </p>
+            {data.luckyNumber != null && (
+              <p>
+                Szczęśliwy numerek:{" "}
+                <span className="font-medium text-foreground">
+                  {data.luckyNumber}
+                </span>
+              </p>
+            )}
+            <Link href="/zastepstwa" className="underline md:hidden">
+              Zastępstwa
+            </Link>
+            <Link
+              href={`/plan2?id=${data.plan.item.id}`}
+              prefetch={false}
+              className="underline md:ml-auto"
+            >
+              Poprzednia wersja planu
+            </Link>
+          </footer>
+        </PlanPage>
+      ) : (
+        <PlanStart items={data.items} notFound={Boolean(data.notFound)} />
+      )}
+    </PlanProvider>
+  )
+}

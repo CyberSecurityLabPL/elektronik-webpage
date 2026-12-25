@@ -46,14 +46,16 @@ interface rb {
   rotation: number
 }
 
+type PointerPosition = Pick<MouseEvent, "clientX" | "clientY">
+
 interface sparkle {
-  elem: any
+  elem: HTMLImageElement
   rb: rb
   fade: fade
 }
 
 interface cap {
-  elem: any
+  elem: HTMLImageElement
   rb: rb
 }
 
@@ -63,9 +65,9 @@ interface fade {
 }
 
 function hover(
-  e: any,
+  e: PointerPosition,
   active: boolean,
-  setActive: Function,
+  setActive: (active: boolean) => void,
   src: string | string[],
   amount: number,
   sparkle: boolean,
@@ -154,7 +156,7 @@ function move(
   }
 }
 
-function createCap(e: any, src: string, i?: number) {
+function createCap(e: PointerPosition, src: string, i?: number) {
   const elem = document.createElement("img")
   elem.src = src
   elem.className = "fixed pointer-events-none size-16 z-50"
@@ -191,7 +193,7 @@ function createCap(e: any, src: string, i?: number) {
   }
 }
 
-function createSparkle(e: any, x: number, maxTime: number) {
+function createSparkle(e: PointerPosition, x: number, maxTime: number) {
   const elem = document.createElement("img")
   elem.src = "/assets/sparkles.webp"
   elem.className = "fixed pointer-events-none size-12 z-40"

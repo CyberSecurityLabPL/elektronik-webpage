@@ -1,7 +1,9 @@
 "use client"
+
+import type { FaqBlock } from "@/lib/strapi-types"
 import { cn } from "@/lib/utils"
 import * as AccordionPrimitive from "@radix-ui/react-accordion"
-import { motion } from "framer-motion"
+import { m } from "framer-motion"
 import { MessageCircle, Plus } from "lucide-react"
 import Link from "next/link"
 import { buttonVariants } from "../ui/button"
@@ -12,8 +14,8 @@ import {
   ScribbleWave,
 } from "./shared/Decorations"
 
-export default function Faq({ data }: { data: any }) {
-  const questions: { question: string; answer: string }[] = data?.questions ?? []
+export default function Faq({ data }: { data?: FaqBlock | null }) {
+  const questions = data?.questions ?? []
   if (!questions.length) return null
 
   return (
@@ -31,7 +33,7 @@ export default function Faq({ data }: { data: any }) {
 
       <div className="relative mx-auto grid w-full max-w-6xl gap-10 px-5 sm:px-8 lg:grid-cols-12 lg:gap-16">
         {/* Left column */}
-        <motion.div
+        <m.div
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, margin: "-80px" }}
@@ -46,19 +48,24 @@ export default function Faq({ data }: { data: any }) {
               {data.description}
             </p>
           )}
-          <motion.div
+          <m.div
             initial={{ rotate: -12, scale: 0.8, opacity: 0 }}
             whileInView={{ rotate: 0, scale: 1, opacity: 1 }}
             viewport={{ once: true }}
-            transition={{ type: "spring", stiffness: 120, damping: 12, delay: 0.2 }}
+            transition={{
+              type: "spring",
+              stiffness: 120,
+              damping: 12,
+              delay: 0.2,
+            }}
             className="mt-8 hidden w-40 lg:block"
           >
             <QuestionMark className="h-auto w-full" />
-          </motion.div>
-        </motion.div>
+          </m.div>
+        </m.div>
 
         {/* Questions */}
-        <motion.div
+        <m.div
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, margin: "-80px" }}
@@ -94,7 +101,7 @@ export default function Faq({ data }: { data: any }) {
             ))}
           </AccordionPrimitive.Root>
 
-          {data?.linkButton && (
+          {data?.linkButton?.link && (
             <div className="mt-8 flex flex-col items-start gap-4 rounded-2xl bg-slate-50 p-5 hc:bg-background-muted sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-3">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
@@ -106,21 +113,27 @@ export default function Faq({ data }: { data: any }) {
               </div>
               <Link
                 href={data.linkButton.link}
-                target={data.linkButton.isExternal ? "_blank" : undefined}
-                className={cn(buttonVariants({ variant: "outline", size: "sm" }), "px-5")}
+                {...(data.linkButton.isExternal && {
+                  target: "_blank",
+                  rel: "noopener noreferrer",
+                })}
+                className={cn(
+                  buttonVariants({ variant: "outline", size: "sm" }),
+                  "px-5"
+                )}
               >
                 {data.linkButton.title}
               </Link>
             </div>
           )}
-        </motion.div>
+        </m.div>
       </div>
     </section>
   )
 }
 
 /** Normalize "Czy jest w szkole psycholog ?" -> "Czy jest w szkole psycholog?" */
-function formatQuestion(text: string) {
-  const t = text.trim().replace(/\s+\?$/, "?")
+function formatQuestion(text?: string | null) {
+  const t = (text ?? "").trim().replace(/\s+\?$/, "?")
   return t.endsWith("?") ? t : `${t}?`
 }

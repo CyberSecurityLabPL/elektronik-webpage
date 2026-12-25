@@ -1,2 +1,23 @@
 node_modules
 src/plugins/strapi-plugin-ckeditor
+.git
+.gitignore
+
+# Wyniki budowania z hosta
+dist
+build
+.strapi
+.strapi-updater.json
+.tmp
+
+# Sekrety nigdy nie trafiają do obrazu – docker-compose podaje je przy starcie
+.env
+.env.*
+serviceAccountKey.json
+
+# Dane są montowane z dysku
+data
+backups
+public/uploads
+public/uploads_backup*
+src/extensions/documentation

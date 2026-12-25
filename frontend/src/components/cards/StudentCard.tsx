@@ -6,25 +6,27 @@ export default function StudentCard({
   yearClass,
   name,
   src,
-  achivments,
+  achievements,
   hobby,
+  priority = false,
 }: {
-  yearClass: string
-  name: string
+  yearClass?: string | null
+  name?: string | null
   src: string
-  achivments: string
-  hobby: string
+  achievements?: string | null
+  hobby?: string | null
+  priority?: boolean
 }) {
   return (
-    <Card className="flex h-auto w-full max-w-4xl rounded-xl shadow-xs">
+    <Card className="shadow-xs flex h-auto w-full max-w-4xl rounded-xl">
       <div className="relative hidden h-[400px] w-[250px] shrink-0 sm:block">
-        <Image 
-          className="rounded-l-xl object-cover" 
-          alt={`${name} img`} 
-          src={src} 
-          fill 
+        <Image
+          className="rounded-l-xl object-cover"
+          alt={name ?? ""}
+          src={src}
+          fill
           sizes="250px"
-          priority
+          priority={priority}
         />
       </div>
       <div className="flex w-full flex-col p-4">
@@ -42,8 +44,10 @@ export default function StudentCard({
             <h2 className="mb-1 text-sm font-semibold text-neutral-400">
               Osiągnięcia:
             </h2>
-            <div className="max-h-[150px] overflow-y-auto pr-2 scrollbar-thin scrollbar-track-transparent scrollbar-thumb-neutral-200">
-              <div className="text-sm leading-relaxed wrap-break-word whitespace-pre-wrap">{achivments}</div>
+            <div className="max-h-[150px] overflow-y-auto pr-2 [scrollbar-width:thin]">
+              <div className="wrap-break-word whitespace-pre-wrap text-sm leading-relaxed">
+                {achievements}
+              </div>
             </div>
           </div>
 
@@ -51,7 +55,9 @@ export default function StudentCard({
             <h2 className="mb-1 text-sm font-semibold text-neutral-400">
               Zainteresowania:
             </h2>
-            <div className="text-sm leading-relaxed wrap-break-word whitespace-pre-wrap">{hobby}</div>
+            <div className="wrap-break-word whitespace-pre-wrap text-sm leading-relaxed">
+              {hobby}
+            </div>
           </div>
         </CardContent>
       </div>

@@ -1,7 +1,8 @@
 import Header from "@/components/Header"
 import PageEnterAnimation from "@/components/PageEnterAnimation"
 import { getPage } from "@/lib/api"
-import { renderMarkdown } from "@/lib/utils"
+import { seoToMetadata } from "@/lib/metadata"
+import { renderMarkdown } from "@/lib/markdown"
 import { Metadata } from "next"
 import { notFound } from "next/navigation"
 
@@ -10,43 +11,29 @@ type Props = {
 }
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
-  const params = await props.params
-  const { seo, heading } = await getPage(params.page)
+  const { page: slug } = await props.params
+  const page = await getPage(slug).catch(() => null)
 
-  if (!seo) {
-    return {
-      title: heading ?? "Elektronik",
-    }
-  }
+  if (!page) return { title: "Elektronik - Nie znaleziono strony" }
 
-  return {
-    title: seo?.metaTitle ?? "Elektronik - Nie znaleziono strony",
-    description: seo?.metaDescription,
-    keywords: seo?.keywords,
-  }
+  return seoToMetadata(page.seo, {
+    title: page.heading ?? "Elektronik",
+    description: page.description,
+  })
 }
 
-export default async function Page(props: {
-  params: Promise<{ page: string }>
-}) {
-  const params = await props.params
-  const data = await getPage(params.page)
+export default async function Page(props: Props) {
+  const { page: slug } = await props.params
+  const page = await getPage(slug)
 
-  if (!data.content) {
-    notFound()
-  }
+  if (!page?.content) notFound()
 
   return (
     <main className="flex w-full flex-col items-center">
-      <Header
-        title={data?.heading ?? "Error 404"}
-        subtitle={data?.description ?? `Page /${params.page} not found!`}
-      />
-      <PageEnterAnimation
-        className={`shadow-xs flex w-full justify-center rounded-sm bg-background p-2 text-xs sm:text-base items-center${data?.content ? "" : "hidden"}`}
-      >
+      <Header title={page.heading ?? ""} subtitle={page.description} />
+      <PageEnterAnimation className="shadow-xs flex w-full items-center justify-center rounded-sm bg-background p-2 text-xs sm:text-base">
         <div className="prose w-full overflow-hidden p-4 hc:text-foreground prose-headings:hc:text-foreground prose-a:hc:text-primary prose-strong:hc:text-foreground">
-          {data?.content ? renderMarkdown(data.content) : null}
+          {renderMarkdown(page.content)}
         </div>
       </PageEnterAnimation>
     </main>

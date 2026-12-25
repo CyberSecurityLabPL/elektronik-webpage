@@ -1,25 +1,20 @@
-import { getExactSubstitutions } from "@/lib/api"
-import { formatStrapiDate } from "@/lib/utils"
-import { use } from "react"
+import markdownOptions from "@/components/markdown/MarkdownOptions"
+import { getSubstitutions } from "@/lib/api"
+import { renderMarkdown } from "@/lib/markdown"
 
-interface Props {
-  date: string
-}
+const EMPTY_MESSAGE =
+  "Brak zaplanowanych zastępstw na ten dzień bądź jeszcze ich nie wpisano."
 
-export default function ZastepstwaData({ date }: Props) {
-  // `use()` pozwala bezpośrednio wpiąć Promise z fetch
-  const data = use(getZastepstwa(date))
-  return <p>{data}</p>
-}
+/** Substitutions for a single day (`yyyy-MM-dd`), stored as Markdown in Strapi. */
+export default async function ZastepstwaData({ date }: { date: string }) {
+  const entry = await getSubstitutions(date)
+  const content = entry?.substitutions?.trim()
 
-async function getZastepstwa(date: string) {
-  // Tu symulujemy opóźnienie jak z API
-  const data = await getExactSubstitutions(formatStrapiDate(date))
+  if (!content) return <p>{EMPTY_MESSAGE}</p>
 
-  const substitutions =
-    data.data[0]?.substitutions ||
-    "Brak zaplanowanych zastępstw na ten dzień bądź jeszcze ich nie wpisano."
-
-  // Tu w praktyce byłby fetch np. z Strapi lub lokalnego API
-  return substitutions
+  return (
+    <div className="prose prose-sm max-w-none sm:prose-base hc:text-foreground prose-headings:hc:text-foreground prose-strong:hc:text-foreground">
+      {renderMarkdown(content, markdownOptions)}
+    </div>
+  )
 }

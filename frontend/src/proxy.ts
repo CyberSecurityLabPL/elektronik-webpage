@@ -1,43 +1,46 @@
-import { NextResponse } from "next/server"
-import type { NextRequest } from "next/server"
+import { safeEqual } from "@/lib/safe-equal"
+import { NextResponse, type NextRequest } from "next/server"
 
-const [AUTH_USER, AUTH_PASS] = (process.env.HTTP_BASIC_AUTH || ":").split(":")
+/**
+ * HTTP Basic Auth for routes that are not public yet (see `config.matcher`).
+ * Credentials come from `HTTP_BASIC_AUTH` in the `user:password` format.
+ */
+const credentials = process.env.HTTP_BASIC_AUTH ?? ""
 
-// Step 1. HTTP Basic Auth Middleware for Challenge
 export function proxy(req: NextRequest) {
-  if (!isAuthenticated(req)) {
-    return new NextResponse("Authentication required", {
-      status: 401,
-      headers: { "WWW-Authenticate": "Basic" },
-    })
+  if (isAuthenticated(req.headers.get("authorization"))) {
+    return NextResponse.next()
   }
 
-  return NextResponse.next()
+  // The browser shows its login prompt for any response with this header, even
+  // for a background prefetch of a link to /plan. Ask only when the visitor
+  // really opens the page; the Next.js router turns the bare 401 it gets on
+  // a client-side navigation into a full page load, which ends up here too.
+  const destination = req.headers.get("sec-fetch-dest")
+  const isPageLoad = !destination || destination === "document"
+
+  return new NextResponse("Authentication required", {
+    status: 401,
+    headers: isPageLoad
+      ? { "WWW-Authenticate": 'Basic realm="Elektronik", charset="UTF-8"' }
+      : undefined,
+  })
 }
 
-// Step 2. Check HTTP Basic Auth header if present
-function isAuthenticated(req: NextRequest) {
-  const authheader =
-    req.headers.get("authorization") || req.headers.get("Authorization")
-
-  if (!authheader) {
+function isAuthenticated(header: string | null) {
+  // Fail closed: without configured credentials nobody gets in.
+  if (!credentials.includes(":")) {
+    console.error("HTTP_BASIC_AUTH is not set (expected user:password)")
     return false
   }
 
-  const auth = Buffer.from(authheader.split(" ")[1], "base64")
-    .toString()
-    .split(":")
-  const user = auth[0]
-  const pass = auth[1]
+  const [scheme, encoded] = header?.split(" ") ?? []
+  if (scheme?.toLowerCase() !== "basic" || !encoded) return false
 
-  if (user == AUTH_USER && pass == AUTH_PASS) {
-    return true
-  } else {
-    return false
-  }
+  const provided = Buffer.from(encoded, "base64").toString("utf8")
+  return safeEqual(provided, credentials)
 }
 
-// Step 3. Configure "Matching Paths" below to protect routes with HTTP Basic Auth
 export const config = {
-  matcher: ["/plan"],
+  matcher: ["/plan", "/plan2"],
 }

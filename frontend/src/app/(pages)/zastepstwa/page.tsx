@@ -1,6 +1,10 @@
+import { addSchoolDays, getToday, isWeekendDay } from "@/lib/utils"
 import { redirect } from "next/navigation"
 
-export default async function SubstitutionPage() {
-  const dateString = new Date().toISOString().split("T")[0] // "YYYY-MM-DD"
-  redirect(`/zastepstwa/${dateString}`)
+/** Redirects to today's substitutions (or Monday's during the weekend). */
+export default function SubstitutionsIndexPage() {
+  const today = getToday()
+  const day = isWeekendDay(today) ? addSchoolDays(today, 1) : today
+
+  redirect(`/zastepstwa/${day}`)
 }

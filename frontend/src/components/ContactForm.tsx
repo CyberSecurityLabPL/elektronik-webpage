@@ -11,25 +11,26 @@ import {
 } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
-import { Loader2 } from "lucide-react"
-import { useRouter } from "next/navigation"
-import { useState } from "react"
 import { FieldErrors, Resolver, useForm } from "react-hook-form"
 import { z } from "zod"
 import { Textarea } from "./ui/textarea"
 
+// The message is passed to the mail client in a `mailto:` URL, which some
+// clients truncate when it gets very long.
+const MAX_LENGTH = 1500
+
 const formSchema = z.object({
   title: z.string().trim().min(1, {
-    message: "Wpisz tytul wiadomosci",
+    message: "Wpisz tytuł wiadomości",
   }),
   content: z
     .string()
     .trim()
     .min(10, {
-      message: "Za krotka wiadomosc. Wpisz co najmniej 10 znakow",
+      message: "Za krótka wiadomość. Wpisz co najmniej 10 znaków",
     })
-    .max(160, {
-      message: "Za dluga wiadomosc. Wpisz maksymalnie 160 znakow",
+    .max(MAX_LENGTH, {
+      message: `Za długa wiadomość. Wpisz maksymalnie ${MAX_LENGTH} znaków`,
     }),
 })
 
@@ -68,9 +69,17 @@ const contactFormResolver: Resolver<ContactFormValues> = async (values) => {
   }
 }
 
-export function ContactForm({ className }: { className?: string }) {
-  const [loading, setLoading] = useState(false)
-  const router = useRouter()
+/**
+ * There is no backend for sending e-mails – the form opens the visitor's
+ * mail client with the subject and message filled in.
+ */
+export function ContactForm({
+  email,
+  className,
+}: {
+  email: string
+  className?: string
+}) {
   const form = useForm<ContactFormValues>({
     resolver: contactFormResolver,
     defaultValues: {
@@ -79,16 +88,12 @@ export function ContactForm({ className }: { className?: string }) {
     },
   })
 
-  async function onSubmit(values: ContactFormValues) {
-    const params = new URLSearchParams({
-      subject: values.title,
-      body: values.content,
-    })
+  function onSubmit(values: ContactFormValues) {
+    // encodeURIComponent, not URLSearchParams: mail clients show "+" literally.
+    const subject = encodeURIComponent(values.title)
+    const body = encodeURIComponent(values.content)
 
-    router.push(`mailto:sekretariat@zseis.zgora.pl?${params.toString()}`)
-    setLoading(true)
-    await new Promise((resolve) => setTimeout(resolve, 2000))
-    setLoading(false)
+    window.location.assign(`mailto:${email}?subject=${subject}&body=${body}`)
   }
 
   return (
@@ -99,9 +104,9 @@ export function ContactForm({ className }: { className?: string }) {
           name="title"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Tytul:</FormLabel>
+              <FormLabel>Tytuł:</FormLabel>
               <FormControl>
-                <Input placeholder="Wpisz tytul wiadomosci" {...field} />
+                <Input placeholder="Wpisz tytuł wiadomości" {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -112,7 +117,7 @@ export function ContactForm({ className }: { className?: string }) {
           name="content"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Tresc:</FormLabel>
+              <FormLabel>Treść:</FormLabel>
               <FormControl>
                 <Textarea
                   placeholder="Napisz do nas..."
@@ -124,9 +129,8 @@ export function ContactForm({ className }: { className?: string }) {
             </FormItem>
           )}
         />
-        <Button type="submit" disabled={loading} className="w-full">
-          Wyslij
-          {loading && <Loader2 className="ml-2 h-4 w-4 animate-spin" />}
+        <Button type="submit" className="w-full">
+          Wyślij
         </Button>
       </form>
     </Form>

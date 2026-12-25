@@ -1,65 +1,93 @@
-# version: "3.8"
+name: elektronik-webpage
+
+# Bez limitu logi kontenerów rosną w nieskończoność.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
 
 services:
   frontend:
-    image: "school-website"
-    container_name: "dev-elektronik-frontend"
-    build: frontend
+    image: elektronik-frontend
+    container_name: elektronik-frontend
+    build: ./frontend
     restart: unless-stopped
+    # Tylko localhost: ruch z zewnątrz idzie przez nginx. Porty otwarte na
+    # wszystkich interfejsach Docker wystawia z pominięciem reguł INPUT w iptables.
     ports:
-      - "3001:3001"
+      - "127.0.0.1:3001:3001"
+    env_file:
+      - ./frontend/.env
     environment:
       - NODE_ENV=production
       # nadpisujemy .env fronta
       - STRAPI_INTERNAL_URL=http://strapi:5000
-    env_file:
-      - frontend/.env
     networks:
-      - dev-elektronik-network
+      - elektronik-network
       - timetable-api
-    volumes:
-      - ./frontend/.env:/app/.env
     depends_on:
       strapi:
         condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - bun
+        - -e
+        - "const r = await fetch('http://127.0.0.1:3001/robots.txt'); process.exit(r.ok ? 0 : 1)"
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+      start_interval: 3s
+    logging: *logging
 
   strapi:
-    container_name: dev-elektronik-strapi
+    image: elektronik-strapi
+    container_name: elektronik-strapi
     platform: linux/amd64
-    build: 
-      context: "./strapi/."
+    build:
+      context: ./strapi
       platforms:
         - "linux/amd64"
-    image: strapi:latest
+      args:
+        # Adres wpisywany w panel admina podczas budowania obrazu.
+        HOST_URL: ${STRAPI_HOST_URL:-https://api.elektronik.zgora.pl}
     restart: unless-stopped
-    env_file: ./strapi/.env
+    env_file:
+      - ./strapi/.env
+    # Kod i konfiguracja są w obrazie (Strapi uruchamia skompilowane dist/),
+    # więc po ich zmianie trzeba zbudować obraz. Z dysku idą tylko dane i sekrety.
     volumes:
-      - ./strapi/config:/opt/app/config
-      - ./strapi/src:/opt/app/src
-      - ./strapi/package.json:/opt/package.json
-      - ./strapi/package-lock.json:/opt/package-lock.json
-      - ./strapi/.env:/opt/app/.env
-      - ./strapi/public:/opt/app/public
-      - ./strapi/types:/opt/app/types
-      - ./strapi/backups:/opt/app/backups
       - ./strapi/data:/opt/app/data
+      - ./strapi/public:/opt/app/public
+      - ./strapi/serviceAccountKey.json:/opt/app/serviceAccountKey.json:ro
+      # Wygenerowana dokumentacja API (/documentation), poza gitem
+      - ./strapi/src/extensions/documentation:/opt/app/src/extensions/documentation
     ports:
-      - '5000:5000'
-      - '5173:5173'
+      - "127.0.0.1:5000:5000"
     networks:
-      - dev-elektronik-network
+      - elektronik-network
     healthcheck:
       test:
         - CMD-SHELL
         - wget --quiet --spider http://127.0.0.1:5000/_health || exit 1
-      interval: 10s
+      interval: 30s
       timeout: 5s
       retries: 5
-      start_period: 30s
+      start_period: 60s
+      start_interval: 3s
+    logging: *logging
 
 networks:
-  dev-elektronik-network:
-    name: dev-elektronik-network
+  elektronik-network:
+    name: elektronik-network
     driver: bridge
+    # Stała podsieć: Strapi wysyła maile przez serwer SMTP hosta pod adresem
+    # bramy (SMTPHOST=172.18.0.1 w strapi/.env).
+    ipam:
+      config:
+        - subnet: 172.18.0.0/16
+          gateway: 172.18.0.1
   timetable-api:
     external: true

@@ -1,40 +1,36 @@
-import FileCard from "@/components/cards/FIleCard"
+import FileCard from "@/components/cards/FileCard"
 import Header from "@/components/Header"
 import PageEnterAnimation from "@/components/PageEnterAnimation"
 import { getDocuments } from "@/lib/api"
-import { Metadata } from "next"
+import { cmsMetadata } from "@/lib/metadata"
+import { notFound } from "next/navigation"
 import { ReactNode } from "react"
 
-export const dynamic = "force-dynamic"
-
-export async function generateMetadata(): Promise<Metadata> {
-  const { seo } = await getDocuments()
-
-  return {
-    title: seo?.metaTitle ?? "",
-    description: seo?.metaDescription ?? "",
-    keywords: seo?.keywords ?? "",
-  }
-}
+export const generateMetadata = () =>
+  cmsMetadata(getDocuments, { title: "Elektronik - Dokumenty" })
 
 export default async function DocumentsPage() {
   const data = await getDocuments()
 
+  if (!data) notFound()
+
   return (
     <main className="flex w-full flex-col items-center">
-      <Header title={data?.heading ?? "Dokumenty"} />
+      <Header title={data.heading ?? "Dokumenty"} />
       <PageEnterAnimation className="flex w-full flex-col items-center justify-center">
-        {data.document_groups.map((item: any) => (
-          <FileGroup key={item.title} title={item.title ?? "Dokumenty"}>
-            {item.documents?.map((file: any) => (
-              <FileCard
-                key={file.name}
-                name={file.name ? file.name : file.file.name}
-                date={file.date ? file.date : file.createdAt!}
-                fileType={file.file.ext}
-                url={file.file.url}
-              />
-            ))}
+        {data.document_groups?.map((item) => (
+          <FileGroup key={item.id} title={item.title ?? "Dokumenty"}>
+            {item.documents?.map(({ file, ...document }) =>
+              file?.url ? (
+                <FileCard
+                  key={document.id}
+                  name={document.name || file.name}
+                  date={document.date || document.createdAt}
+                  fileType={file.ext}
+                  url={file.url}
+                />
+              ) : null
+            )}
           </FileGroup>
         ))}
       </PageEnterAnimation>

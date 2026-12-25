@@ -5,6 +5,9 @@ FROM node:20-alpine
 ARG NODE_ENV=production
 ENV NODE_ENV=${NODE_ENV}
 
+# Public Strapi URL, baked into the admin panel during the build
+ARG HOST_URL=https://api.elektronik.zgora.pl
+
 RUN apk add --no-cache tzdata
 
 # Set working directory
@@ -25,7 +28,7 @@ RUN echo "NODE_ENV during build = $NODE_ENV"
 
 RUN if [ "$NODE_ENV" = "production" ]; then \
       echo "Building admin..."; \
-      npm run build; \
+      HOST_URL="$HOST_URL" npm run build; \
       echo "Admin build finished"; \
     fi
 
