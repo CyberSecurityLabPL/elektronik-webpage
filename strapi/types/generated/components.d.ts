@@ -13,19 +13,6 @@ export interface BlocksBenefits extends Struct.ComponentSchema {
   };
 }
 
-export interface BlocksContact extends Struct.ComponentSchema {
-  collectionName: 'components_blocks_contacts';
-  info: {
-    displayName: 'Contact';
-    icon: 'phone';
-  };
-  attributes: {
-    description: Schema.Attribute.String;
-    form: Schema.Attribute.Component<'elements.form', false>;
-    heading: Schema.Attribute.String;
-  };
-}
-
 export interface BlocksFaq extends Struct.ComponentSchema {
   collectionName: 'components_blocks_faqs';
   info: {
@@ -101,29 +88,6 @@ export interface BlocksOverview extends Struct.ComponentSchema {
   };
 }
 
-export interface BlocksPricing extends Struct.ComponentSchema {
-  collectionName: 'components_blocks_pricings';
-  info: {
-    displayName: 'Pricing';
-  };
-  attributes: {
-    Description: Schema.Attribute.String;
-    Name: Schema.Attribute.String;
-  };
-}
-
-export interface BlocksSponsors extends Struct.ComponentSchema {
-  collectionName: 'components_blocks_sponsors';
-  info: {
-    displayName: 'Sponsors';
-    icon: 'shoppingCart';
-  };
-  attributes: {
-    sectionId: Schema.Attribute.String;
-    sponsors: Schema.Attribute.Relation<'oneToMany', 'api::sponsor.sponsor'>;
-  };
-}
-
 export interface ElementsBenefitCard extends Struct.ComponentSchema {
   collectionName: 'components_elements_benefit_cards';
   info: {
@@ -150,44 +114,6 @@ export interface ElementsButtonLink extends Struct.ComponentSchema {
     title: Schema.Attribute.String;
     type: Schema.Attribute.Enumeration<['default', 'secondary', 'outline']> &
       Schema.Attribute.DefaultTo<'default'>;
-  };
-}
-
-export interface ElementsCard extends Struct.ComponentSchema {
-  collectionName: 'components_elements_cards';
-  info: {
-    displayName: 'Card';
-    icon: 'cube';
-  };
-  attributes: {
-    Description: Schema.Attribute.Text;
-    Heading: Schema.Attribute.String;
-    Image: Schema.Attribute.Media<'images'>;
-  };
-}
-
-export interface ElementsForm extends Struct.ComponentSchema {
-  collectionName: 'components_elements_forms';
-  info: {
-    displayName: 'Form';
-  };
-  attributes: {
-    button: Schema.Attribute.Component<'elements.button-link', false>;
-    description: Schema.Attribute.String;
-    header: Schema.Attribute.String;
-    input: Schema.Attribute.Component<'elements.input', true>;
-  };
-}
-
-export interface ElementsInput extends Struct.ComponentSchema {
-  collectionName: 'components_elements_inputs';
-  info: {
-    displayName: 'Input';
-  };
-  attributes: {
-    inputType: Schema.Attribute.String;
-    label: Schema.Attribute.String;
-    placeholder: Schema.Attribute.String;
   };
 }
 
@@ -293,22 +219,16 @@ export interface UtilityStringArray extends Struct.ComponentSchema {
 }
 
 declare module '@strapi/strapi' {
-  export module Public {
+  export namespace Public {
     export interface ComponentSchemas {
       'blocks.benefits': BlocksBenefits;
-      'blocks.contact': BlocksContact;
       'blocks.faq': BlocksFaq;
       'blocks.hero': BlocksHero;
       'blocks.map': BlocksMap;
       'blocks.news': BlocksNews;
       'blocks.overview': BlocksOverview;
-      'blocks.pricing': BlocksPricing;
-      'blocks.sponsors': BlocksSponsors;
       'elements.benefit-card': ElementsBenefitCard;
       'elements.button-link': ElementsButtonLink;
-      'elements.card': ElementsCard;
-      'elements.form': ElementsForm;
-      'elements.input': ElementsInput;
       'elements.news-redirect-button': ElementsNewsRedirectButton;
       'elements.overview-row': ElementsOverviewRow;
       'shared.meta-social': SharedMetaSocial;

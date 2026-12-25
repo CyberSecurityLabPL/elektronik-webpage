@@ -1,15 +1,14 @@
-import { mergeConfig } from "vite";
-
-export default (config) => {
-  // Important: always return the modified config
-  return mergeConfig(config, {
-    resolve: {
-      alias: {
-        "@": "/src",
-      },
+export default (config) => ({
+  ...config,
+  resolve: {
+    ...config.resolve,
+    alias: {
+      ...config.resolve?.alias,
+      "@": "/src",
     },
-    server: {
-      allowedHosts: ["api.elektronik.zgora.pl"]
-    }
-  });
-};
+  },
+  server: {
+    ...config.server,
+    allowedHosts: ["api.elektronik.zgora.pl"],
+  },
+});

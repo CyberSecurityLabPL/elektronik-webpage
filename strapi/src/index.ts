@@ -9,7 +9,7 @@ export default {
 
       if (
         state?.route?.info?.type === "content-api" &&
-        state.auth?.strategy?.name !== "api-token" &&
+        state.auth?.strategy?.name !== "content-api-token" &&
         READ_ACTIONS.includes(context.action)
       ) {
         context.params = { ...context.params, status: "published" };
