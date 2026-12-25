@@ -1,80 +1,93 @@
-version: "3.8"
+name: elektronik-webpage
+
+# Bez limitu logi kontenerów rosną w nieskończoność.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
 
 services:
   frontend:
-    image: "school-website"
-    container_name: "school-website"
-    build: frontend
+    image: elektronik-frontend
+    container_name: elektronik-frontend
+    build: ./frontend
+    restart: unless-stopped
+    # Tylko localhost: ruch z zewnątrz idzie przez nginx. Porty otwarte na
+    # wszystkich interfejsach Docker wystawia z pominięciem reguł INPUT w iptables.
     ports:
-      - "3001:3001"
+      - "127.0.0.1:3001:3001"
+    env_file:
+      - ./frontend/.env
     environment:
       - NODE_ENV=production
-      - OUTPUT=standalone
-    env_file:
-      - frontend/.env.docker
-        #depends_on:
-        #  - backend # temporary disable
-  backend:
-    container_name: strapi
-    platform: linux/arm64/v8
-    build: strapi
-    image: strapi:latest
-    restart: unless-stopped
-    env_file: strapi/.env
-    environment:
-      JWT_SECRET: ${JWT_SECRET}
-      ADMIN_JWT_SECRET: ${ADMIN_JWT_SECRET}
-      APP_KEYS: ${APP_KEYS}
-      NODE_ENV: ${NODE_ENV}
-    volumes:
-      - ./strapi/config:/opt/app/config
-      - ./strapi/src:/opt/app/src
-      - ./strapi/package.json:/opt/package.json
-      - ./strapi/package-lock.json:/opt/package-lock.json
-      - ./strapi/.env:/opt/app/.env
-      - ./strapi/public:/opt/app/public # don't set it to /uploads, because it blocks import functionallity
-      # - ./database/data.db:/opt/app/database/data.db
-      - ./strapi/types/:/opt/app/types
-    ports:
-      - "5000:5000"
+      # nadpisujemy .env fronta
+      - STRAPI_INTERNAL_URL=http://strapi:5000
     networks:
-      - strapi
+      - elektronik-network
+      - timetable-api
     depends_on:
-      - db
-  db:
-    image: mariadb:latest
-    platform: linux/arm64/v8
-    container_name: db
-    env_file: strapi/.env
-    restart: always
-    command: --default-authentication-plugin=mysql_native_password
-    environment:
-      MYSQL_DATABASE: ${DATABASE_NAME}
-      # So you don't have to use root, but you can if you like
-      MYSQL_USER: ${DATABASE_USERNAME}
-      # You can use whatever password you like
-      MYSQL_PASSWORD: ${DATABASE_PASSWORD}
-      # Password for root access
-      # MYSQL_ROOT_PASSWORD:
-      MYSQL_ALLOW_EMPTY_PASSWORD: true
-      MARIADB_ROOT_PASSWORD: asdASD123!@#
-    ports:
-      # <Port exposed> : <MySQL Port running inside container>
-      - "3306:3306"
-    expose:
-      # Opens port 3306 on the container
-      - "3306"
-      # Where our data will be persisted
-    volumes:
-      - my-db:/var/lib/mysql
-    networks:
-      - strapi
+      strapi:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - bun
+        - -e
+        - "const r = await fetch('http://127.0.0.1:3001/robots.txt'); process.exit(r.ok ? 0 : 1)"
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+      start_interval: 3s
+    logging: *logging
 
-volumes:
-  strapi-data:
-  my-db:
+  strapi:
+    image: elektronik-strapi
+    container_name: elektronik-strapi
+    platform: linux/amd64
+    build:
+      context: ./strapi
+      platforms:
+        - "linux/amd64"
+      args:
+        # Adres wpisywany w panel admina podczas budowania obrazu.
+        HOST_URL: ${STRAPI_HOST_URL:-https://api.elektronik.zgora.pl}
+    restart: unless-stopped
+    env_file:
+      - ./strapi/.env
+    # Kod i konfiguracja są w obrazie (Strapi uruchamia skompilowane dist/),
+    # więc po ich zmianie trzeba zbudować obraz. Z dysku idą tylko dane i sekrety.
+    volumes:
+      - ./strapi/data:/opt/app/data
+      - ./strapi/public:/opt/app/public
+      - ./strapi/serviceAccountKey.json:/opt/app/serviceAccountKey.json:ro
+      # Wygenerowana dokumentacja API (/documentation), poza gitem
+      - ./strapi/src/extensions/documentation:/opt/app/src/extensions/documentation
+    ports:
+      - "127.0.0.1:5000:5000"
+    networks:
+      - elektronik-network
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - wget --quiet --spider http://127.0.0.1:5000/_health || exit 1
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+      start_interval: 3s
+    logging: *logging
 
 networks:
-  strapi:
-    name: Strapi
+  elektronik-network:
+    name: elektronik-network
     driver: bridge
+    # Stała podsieć: Strapi wysyła maile przez serwer SMTP hosta pod adresem
+    # bramy (SMTPHOST=172.18.0.1 w strapi/.env).
+    ipam:
+      config:
+        - subnet: 172.18.0.0/16
+          gateway: 172.18.0.1
+  timetable-api:
+    external: true

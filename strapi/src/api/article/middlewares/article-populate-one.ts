@@ -2,31 +2,26 @@
  * `jobs-page-populate` middleware
  */
 
-import { Strapi } from '@strapi/strapi';
-
 const populate = {
   populate: {
-    image: {
-      populate: true
+    image: true,
+    createdBy: true,
+    updatedBy: true,
+    seo: {
+      populate: {
+        metaImage: true,
+      },
     },
-    createdBy: {
-      populate: true
-    },
-    updatedBy: {
-      populate: true
-    }
-  }
-}
+    redirect: true,
+  },
+};
 
-export default (config, { strapi }: { strapi: Strapi }) => {
-  // Add your own logic here.
+export default (config, { strapi }: { strapi: any }) => {
   return async (ctx, next) => {
-    strapi.log.info('In jobs-page-populate middleware.');
-
     ctx.query = {
-    	...populate,
-	...ctx.query
-    }
+      ...populate,
+      ...ctx.query,
+    };
 
     await next();
   };

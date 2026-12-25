@@ -2,42 +2,45 @@ import AchieveCard from "@/components/cards/AchieveCard"
 import AchieveDialog from "@/components/AchieveDialog"
 import Header from "@/components/Header"
 import { getAchievements } from "@/lib/api"
-import { Metadata, ResolvingMetadata } from "next"
+import { cmsMetadata } from "@/lib/metadata"
+import { notFound } from "next/navigation"
+import PageEnterAnimation from "@/components/PageEnterAnimation"
+import { formatDateYear, getImage } from "@/lib/utils"
 
-export async function generateMetadata(): Promise<Metadata> {
-  const { seo } = await getAchievements()
-
-  return {
-    title: seo.metaTitle,
-    description: seo.metaDescription,
-    keywords: seo.keywords,
-  }
-}
+export const generateMetadata = () =>
+  cmsMetadata(getAchievements, { title: "Elektronik - Osiągnięcia" })
 
 export default async function Page() {
   const data = await getAchievements()
 
+  if (!data) notFound()
+  const achievements = [...(data.achievements ?? [])].sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+  )
+
   return (
     <main className="flex w-full flex-col items-center">
-      <Header title={data.heading} subtitle={data.description} />
-      <div className="mt-4 flex flex-col items-center justify-center">
-        {data?.achievements.map((item: any) => (
+      <Header
+        title={data.heading ?? "Osiągnięcia"}
+        subtitle={data.description}
+      />
+      <PageEnterAnimation className="mx-4 mt-4 flex flex-col items-center justify-center">
+        {achievements.map((item) => (
           <AchieveDialog
-            key={item.title}
-            date={item.date}
-            opis={item.description}
+            key={item.id}
+            date={formatDateYear(item.createdAt)}
+            description={item.description}
             name={item.title}
           >
             <AchieveCard
-              key={item.name}
               name={item.title}
-              src={item.image?.url ?? "/default/trophy.svg"}
-              date={item.date}
-              opis={item.description}
+              src={getImage(item.image?.url, "/default/trophy.svg")}
+              date={formatDateYear(item.createdAt)}
+              description={item.description}
             />
           </AchieveDialog>
         ))}
-      </div>
+      </PageEnterAnimation>
     </main>
   )
 }

@@ -68,7 +68,7 @@ const PaginationPrevious = ({
   <PaginationLink
     aria-label="Przejdź do poprzedniej strony"
     size={iconOnly ? "icon" : "default"}
-    className={cn("gap-1 ", iconOnly ? "pl-0" : "pl-2.5", className)}
+    className={cn("gap-1", iconOnly ? "pl-0" : "pl-2.5", className)}
     {...props}
   >
     <div>
@@ -86,7 +86,7 @@ const PaginationNext = ({
   <PaginationLink
     aria-label="Przejdź do następnej strony"
     size={iconOnly ? "icon" : "default"}
-    className={cn("gap-1 ", iconOnly ? "pl-0" : "pr-2.5", className)}
+    className={cn("gap-1", iconOnly ? "pl-0" : "pr-2.5", className)}
     {...props}
   >
     <ChevronRight className="h-4 w-4" />
@@ -100,7 +100,7 @@ const PaginationEllipsis = ({
 }: React.ComponentProps<"span">) => (
   <span
     aria-hidden
-    className={cn("flex h-9 w-9 items-center justify-center", className)}
+    className={cn("flex h-7 w-7 items-center justify-center", className)}
     {...props}
   >
     <MoreHorizontal className="h-4 w-4" />

@@ -1,12 +1,5 @@
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
 import Image from "next/image"
+import { cn } from "@/lib/utils"
 
 export default function WorkerCard({
   titles,
@@ -14,45 +7,38 @@ export default function WorkerCard({
   src,
   position,
   description,
-  duty,
+  className,
 }: {
-  titles: string
-  name: string
+  titles?: string | null
+  name?: string | null
   src: string
-  position: string
-  description: string
-  duty: string
+  position?: string | null
+  description?: string | null
+  className?: string
 }) {
   return (
-    <Card className=" flex h-60 w-4/5 shadow-sm sm:w-96  md:w-[32rem]">
-      <div className="relative hidden h-full w-1/3 md:block">
+    <div className={cn("flex flex-col gap-4", className)}>
+      <div className="aspect-3/4 relative w-full">
         <Image
-          className="rounded-l-md "
-          alt={`${name} img`}
+          className="rounded-xl object-cover"
+          alt={name ?? ""}
           src={src}
           fill
-          objectFit="cover"
+          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
         />
       </div>
-      <div className="relative h-full w-full md:w-2/3">
-        <CardHeader>
-          <CardDescription className="text-xs font-bold leading-tight text-slate-400">
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-2">
+          <p className="text-xs font-bold leading-tight text-slate-400">
             {titles}
-          </CardDescription>
-          <CardTitle className="text-2xl font-bold leading-none text-primary">
-            {name}
-          </CardTitle>
-          <CardDescription className="max-h-12 text-base font-bold leading-none text-foreground">
+          </p>
+          <p className="text-2xl font-bold leading-none text-primary">{name}</p>
+          <p className="text-base font-bold leading-none text-foreground">
             {position}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="sm:min-h-1/5 h-1/4 max-h-fit pb-0">
-          <p className="text-xs font-medium text-slate-500">{description}</p>
-        </CardContent>
-        <CardFooter className="absolute left-0 top-0 flex h-full items-end">
-          <p className="text-sm font-medium text-slate-500">{`Dyżur: ${duty}`}</p>
-        </CardFooter>
+          </p>
+        </div>
+        <p className="text-xs font-medium text-slate-500">{description}</p>
       </div>
-    </Card>
+    </div>
   )
 }

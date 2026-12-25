@@ -1,127 +1,149 @@
 import markdownOptions from "@/components/markdown/MarkdownOptions"
-import { Button } from "@/components/ui/button"
+import PageEnterAnimation from "@/components/PageEnterAnimation"
 import { Separator } from "@/components/ui/separator"
 import { getArticle } from "@/lib/api"
-import { formatDate, getAuthor, getImage, renderMarkdown } from "@/lib/utils"
-import { CalendarPlus, User } from "lucide-react"
+import { DEFAULT_OG_IMAGE, SITE_NAME, seoToMetadata } from "@/lib/metadata"
+import {
+  ARTICLE_AUTHOR,
+  calcTimeDifference,
+  formatDate,
+  getDate,
+  getImage,
+  markdownToPlainText,
+} from "@/lib/utils"
+import { renderMarkdown } from "@/lib/markdown"
+import { CalendarPlus, LucideIcon, PencilLine, User } from "lucide-react"
 import { Metadata } from "next"
 import Image from "next/image"
-import Link from "next/link"
+import { notFound } from "next/navigation"
 
 type Props = {
-  params: { article: string }
+  params: Promise<{ article: string }>
 }
 
-const defaultMetadata: Metadata = {
-  title: "Nie znaleziono artykułu",
-  description: "Nie znaleziono artykułu.",
-  keywords: ["not found"],
+export async function generateMetadata(props: Props): Promise<Metadata> {
+  const { article: id } = await props.params
+  // `null` = no such article, `undefined` = the CMS request failed
+  const article = await getArticle(id).catch(() => undefined)
+
+  if (article === null) return { title: "Nie znaleziono artykułu" }
+  if (!article) return { title: "Elektronik - Aktualności" }
+
+  const description =
+    article.description?.trim() || markdownToPlainText(article.content, 200)
+
+  return seoToMetadata(article.seo, {
+    title: article.title,
+    description,
+    keywords: ["artykuł", "news", "ckziu", "post", "elektronik"],
+    openGraph: {
+      type: "article",
+      siteName: SITE_NAME,
+      title: article.title,
+      description,
+      publishedTime: getDate(article),
+      images: [
+        article.image?.url
+          ? {
+              url: getImage(article.image.url),
+              width: article.image.width ?? undefined,
+              height: article.image.height ?? undefined,
+            }
+          : DEFAULT_OG_IMAGE,
+      ],
+    },
+  })
 }
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const res = await getArticle(params.article, {})
-  const seo = res?.data?.seo ? res.data.seo : defaultMetadata
+export default async function Page(props: Props) {
+  const { article: id } = await props.params
+  const article = await getArticle(id)
 
-  return {
-    title: seo.metaTitle,
-    description: seo.metaDescription,
-    keywords: seo.keywords,
-  }
-}
-
-// Return a list of `params` to populate the [slug] dynamic segment
-// export async function generateStaticParams() {
-//   const articles = await getArticles({
-//     flatteners: ["id"],
-//     getAll: true,
-//   })
-
-//   const params = articles.data.map((article: any) => ({
-//     article: article.id + "",
-//   }))
-
-//   return params
-// }
-
-export default async function Page({
-  params,
-}: {
-  params: { article: string }
-}) {
-  const res = await getArticle(params.article, {})
-
-  const article = res?.data ? res.data : null
-
-  const author = article ? getAuthor(article) : "Nieznany autor"
+  if (!article) notFound()
 
   const image = article.image
-  const hasImage = Object.keys(image).length !== 0
+  const author = ARTICLE_AUTHOR
 
-  console.log(image)
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    headline: article.title,
+    image: image?.url ? getImage(image.url) : undefined,
+    description: article.description || undefined,
+    datePublished: getDate(article),
+    dateModified: article.updatedAt,
+    author: { "@type": "Organization", name: author },
+  }
 
   return (
-    <article className="flex w-full flex-col items-center self-center">
-      {!article ? (
-        <FailedToLoad />
-      ) : (
-        <div className="relative flex w-full flex-col items-center bg-background">
-          {/*  */}
-          {/* ARTICLE INFO */}
-          {hasImage ? (
-            <div className="relative aspect-[5/2] w-screen sm:aspect-[3/1] ">
-              <Image
-                className="!m-0 object-cover"
-                fill
-                alt={"xd"}
-                src={getImage(image.url)}
-                quality={100}
+    <PageEnterAnimation>
+      <article className="max-w-(--breakpoint-2xl) relative mx-auto mt-8 flex w-full flex-col items-center overflow-hidden 2xl:rounded-3xl">
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        />
+        {image?.url ? (
+          <div className="aspect-5/2 sm:aspect-3/1 relative w-full">
+            <Image
+              className="m-0! object-contain"
+              fill
+              priority
+              sizes="(min-width: 1536px) 1536px, 100vw"
+              alt={image.alternativeText || article.title}
+              src={getImage(image.url)}
+            />
+          </div>
+        ) : (
+          <div className="my-8"></div>
+        )}
+        <div className="relative flex w-full flex-col items-center gap-4 rounded bg-background px-6 py-8 md:px-12">
+          <h1 className="no-underline! flex w-full justify-start text-left text-xl font-semibold sm:text-3xl">
+            {article.title}
+          </h1>
+          <div className="flex w-full flex-col items-start gap-2">
+            {article.customDate ? (
+              <InfoLabel
+                Icon={CalendarPlus}
+                content={formatDate(article.customDate)}
               />
-            </div>
-          ) : (
-            <div className="my-8"></div>
-          )}
-          <div className="flex w-full flex-col items-center gap-4 rounded bg-background py-8">
-            <h1 className="flex w-full justify-start px-12 text-left text-xl font-semibold !no-underline sm:text-3xl">
-              {article?.title}
-            </h1>
-            <div className="flex w-full flex-col items-start gap-2 px-12">
-              <div className="flex items-center justify-center gap-2 text-sm sm:text-base">
-                <CalendarPlus className="size-3 text-primary sm:size-4" />
-                <div>{formatDate(article?.updatedAt)}</div>
-              </div>
-              <div className="flex items-center justify-center gap-2 text-sm sm:text-base">
-                <User className="size-3 text-primary sm:size-4" />
-                <div>{author}</div>
-              </div>
-            </div>
+            ) : (
+              <>
+                <InfoLabel
+                  Icon={CalendarPlus}
+                  content={formatDate(article.publishedAt)}
+                />
+                {article.publishedAt &&
+                  calcTimeDifference(article.publishedAt, article.updatedAt) >
+                    10 && (
+                    <InfoLabel
+                      Icon={PencilLine}
+                      content={formatDate(article.updatedAt)}
+                    />
+                  )}
+              </>
+            )}
+            <InfoLabel Icon={User} content={author} />
+          </div>
 
-            <Separator />
-
-            {/* ARTICLE CONTENT */}
-            <div className="prose prose-blue w-full self-start px-12 py-2 text-xs lg:prose-xl sm:text-base">
-              {article?.content ? (
-                renderMarkdown(article.content, markdownOptions)
-              ) : (
-                <FailedToLoad />
-              )}
-            </div>
+          <Separator />
+        </div>
+        <div className="relative w-full bg-background p-6 pt-0 md:p-12 md:pt-0">
+          <div className="prose-p:text-pretty! prose prose-sm prose-blue self-start overflow-x-auto sm:prose-base lg:prose-lg xl:prose-xl 2xl:prose-2xl hc:text-foreground prose-a:hc:text-primary prose-strong:hc:text-foreground">
+            {article.content
+              ? renderMarkdown(article.content, markdownOptions)
+              : "Pusty artykuł"}
           </div>
         </div>
-      )}
-    </article>
+      </article>
+    </PageEnterAnimation>
   )
 }
 
-function FailedToLoad() {
+function InfoLabel({ Icon, content }: { Icon: LucideIcon; content: string }) {
   return (
-    <div className="flex w-full flex-col items-center gap-8">
-      <h1 className="text-center text-4xl">Nie znaleziono artykułu</h1>
-      <Button asChild>
-        <Link href={"/aktualnosci"}>Wróć do aktualności</Link>
-      </Button>
-      <div className="relative mt-8 aspect-video w-full max-w-5xl">
-        <Image src={"/assets/not-found.svg"} alt="Not found" fill />
-      </div>
+    <div className="flex items-center justify-center gap-2 text-sm sm:text-base">
+      <Icon className="size-3 text-primary sm:size-4" />
+      <div>{content}</div>
     </div>
   )
 }

@@ -59,6 +59,7 @@ $RECYCLE.BIN/
 *.swm
 *.out
 *.pid
+*.enc
 
 
 ############################
@@ -70,6 +71,7 @@ $RECYCLE.BIN/
 *.sql
 *.sqlite
 *.sqlite3
+data/*.db
 
 
 ############################
@@ -81,6 +83,7 @@ ssl
 .idea
 nbproject
 public/uploads/*
+public/uploads_backup*
 !public/uploads/.gitkeep
 
 ############################
@@ -106,9 +109,15 @@ coverage
 ############################
 
 .env
+.env.docker
+.env.*
 license.txt
 exports
 .strapi
 dist
 build
 .strapi-updater.json
+data/data.db
+src/extensions/documentation/documentation
+src/extensions/documentation/public/index.html
+public/uploads_backup*

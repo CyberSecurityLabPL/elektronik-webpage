@@ -1,44 +1,50 @@
 import Header from "@/components/Header"
+import PageEnterAnimation from "@/components/PageEnterAnimation"
 import ParentCard from "@/components/cards/ParentCard"
-import { Button } from "@/components/ui/button"
+import { buttonVariants } from "@/components/ui/button"
 import { getParents } from "@/lib/api"
-import { Metadata, ResolvingMetadata } from "next"
+import { cn, getImage } from "@/lib/utils"
+import { cmsMetadata } from "@/lib/metadata"
+import { notFound } from "next/navigation"
+import Link from "next/link"
 
-export async function generateMetadata(): Promise<Metadata> {
-  const { seo } = await getParents()
-
-  return {
-    title: seo.metaTitle,
-    description: seo.metaDescription,
-    keywords: seo.keywords,
-  }
-}
+export const generateMetadata = () =>
+  cmsMetadata(getParents, { title: "Elektronik - Rada rodziców" })
 
 export default async function Page() {
   const data = await getParents()
 
+  if (!data) notFound()
+
   return (
     <main className="flex w-full flex-col items-center">
-      <Header title={data?.heading} subtitle={data?.description}>
+      <Header
+        title={data.heading ?? "Rada rodziców"}
+        subtitle={data.description}
+      />
+      <PageEnterAnimation className="flex flex-col items-center">
         <div className="px-4 text-center">
           Numer konta rady rodziców:&nbsp;
-          <span className="font-bold">{data?.bankAccountNumber}</span>
+          <span className="font-bold">{data.bankAccountNumber}</span>
         </div>
-        <Button variant={"outline"} className="my-4">
+        <Link
+          className={cn(buttonVariants({ variant: "outline" }), "my-4")}
+          href={"/dokumenty"}
+        >
           Zobacz regulamin
-        </Button>
-      </Header>
-      <div className=" flex flex-wrap justify-center gap-4">
-        {data?.parents.map((item: any) => (
-          <ParentCard
-            key={item.fullname}
-            name={item.fullname}
-            src={item.image?.url ?? "/default/avatarFemale.svg"}
-            position={item.position}
-            description={item.description}
-          />
-        ))}
-      </div>
+        </Link>
+        <div className="flex flex-wrap justify-center gap-4">
+          {data.parents?.map((item) => (
+            <ParentCard
+              key={item.fullname}
+              name={item.fullname}
+              src={getImage(item.image?.url, "/default/avatarFemale.svg")}
+              position={item.position}
+              description={item.description}
+            />
+          ))}
+        </div>
+      </PageEnterAnimation>
     </main>
   )
 }

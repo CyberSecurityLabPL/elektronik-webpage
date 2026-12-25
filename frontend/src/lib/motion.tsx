@@ -1,20 +1,7 @@
 "use client"
 
-import { motion } from "framer-motion"
+import { m } from "framer-motion"
 
-export const staggerContainer = (
-  staggerChildren: any,
-  delayChildren: number
-) => {
-  return {
-    hidden: {},
-    show: {
-      transition: {
-        staggerChildren: staggerChildren,
-        delayChildren: delayChildren || 0,
-      },
-    },
-  }
-}
-
-export const MotionDiv = motion.div
+/** Client-side motion primitives that can be rendered from server components. */
+export const MotionDiv = m.div
+export const MotionLi = m.li

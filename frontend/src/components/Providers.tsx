@@ -1,59 +1,29 @@
 "use client"
-import { timetableConfig } from "@/config"
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { useSearchParams } from "next/navigation"
-import { createContext, useEffect, useState } from "react"
+import { LazyMotion, MotionConfig } from "framer-motion"
 import ScrollBarProvider from "./ScrollBarProvider"
-import { Suspense } from "react"
-const queryClient = new QueryClient()
+import { ThemeProvider } from "./providers/theme-provider"
 
-export const SelectContext = createContext({
-  timetableName: "",
-  setTimetableName: (v: string) => {},
-  timetableId: "",
-  setTimetableId: (v: string) => {},
-  timetableType: "",
-})
+const loadFeatures = () =>
+  import("@/lib/motion-features").then((mod) => mod.default)
 
 export default function Providers({ children }: { children: React.ReactNode }) {
-  const searchParams = useSearchParams()
-  const id = searchParams.get("timetableId")
-
-  const [timetableName, setTimetableName] = useState<string>(
-    timetableConfig.initialName
-  )
-  const [timetableId, setTimetableId] = useState<string>(
-    timetableConfig.initialId
-  )
-
-  const timetableType = timetableId?.startsWith("o")
-    ? "oddział"
-    : timetableId?.startsWith("n")
-      ? "nauczyciel"
-      : timetableId?.startsWith("s")
-        ? "sala"
-        : "oddział"
-
-  useEffect(() => {
-    if (id) setTimetableId(id?.toString())
-    // set name from id
-  }, [id])
-
-  const select = {
-    timetableName,
-    setTimetableName,
-    timetableId,
-    setTimetableId,
-    timetableType,
-  }
-
   return (
-    <Suspense>
-      <QueryClientProvider client={queryClient}>
-        <SelectContext.Provider value={select}>
+    <ThemeProvider
+      attribute={"class"}
+      defaultTheme="light"
+      enableSystem={false}
+      themes={["light", "high-contrast"]}
+    >
+      {/* "user": honour the OS "reduce motion" setting – framer-motion
+            then skips transform/layout animations and keeps only fades */}
+      <MotionConfig reducedMotion="user">
+        {/* `m.*` components + lazily loaded features instead of `motion.*`,
+            which would bundle the whole engine into every page.
+            `strict` throws if a `motion.*` component sneaks back in. */}
+        <LazyMotion features={loadFeatures} strict>
           <ScrollBarProvider>{children}</ScrollBarProvider>
-        </SelectContext.Provider>
-      </QueryClientProvider>
-    </Suspense>
+        </LazyMotion>
+      </MotionConfig>
+    </ThemeProvider>
   )
 }

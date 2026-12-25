@@ -21,21 +21,26 @@
       "type": "media",
       "multiple": false,
       "required": false,
-      "allowedTypes": [
-        "images"
-      ]
+      "allowedTypes": ["images"]
     },
     "description": {
       "type": "text"
     },
+    "seo": {
+      "type": "component",
+      "repeatable": false,
+      "component": "shared.seo"
+    },
+    "customDate": {
+      "type": "datetime"
+    },
     "content": {
-      "type": "customField",
-      "options": {
-        "output": "Markdown",
-        "preset": "rich"
-      },
-      "customField": "plugin::ckeditor.CKEditor",
-      "required": true
+      "type": "richtext"
+    },
+    "redirect": {
+      "type": "component",
+      "repeatable": false,
+      "component": "elements.news-redirect-button"
     }
   }
 }

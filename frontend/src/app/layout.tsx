@@ -1,39 +1,52 @@
-import Providers from "@/components/Providers"
-import { Toaster } from "@/components/ui/sonner"
-import type { Metadata } from "next"
-import { Inter } from "next/font/google"
-import "./globals.css"
 import AlertBar from "@/components/AlertBar"
+import Providers from "@/components/Providers"
+import { getHotAlert } from "@/lib/api"
+import { DEFAULT_OG_IMAGE, SITE_NAME, SITE_URL } from "@/lib/metadata"
+import { cn } from "@/lib/utils"
+import type { Metadata } from "next"
+import { Poppins } from "next/font/google"
+import "./globals.css"
 
-const inter = Inter({ subsets: ["latin"] })
+const poppins = Poppins({
+  weight: ["400", "500", "600", "700"],
+  // latin-ext contains the Polish diacritics (ą, ę, ł, ś, ż, …)
+  subsets: ["latin", "latin-ext"],
+})
 
 export const metadata: Metadata = {
-  title: "Elektronik",
+  metadataBase: SITE_URL,
+  title: SITE_NAME,
   description:
-    "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Cras sed est eu turpis porta fringilla. Vivamus tristique, odio et accumsan mollis.",
+    "CKZiU Elektronik – technikum z przyszłością. Oferujemy kierunki techniczne: informatyka, programowanie, elektronika, mechanika pojazdowa i więcej. Dołącz do nas i rozwijaj pasje!",
+  icons: { icon: "/assets/logo/logo_blue.svg" },
+  openGraph: {
+    siteName: SITE_NAME,
+    locale: "pl_PL",
+    type: "website",
+    images: [DEFAULT_OG_IMAGE],
+  },
 }
 
-export const revalidate = 10
+// Pages are rendered per request (the CMS is not reachable during
+// `next build`), but CMS responses are cached – see `lib/api.ts`.
+export const dynamic = "force-dynamic"
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode
 }>) {
+  const alert = await getHotAlert()
+
   return (
-    <html lang="en">
-      <head>
-        <link
-          rel="icon"
-          href="/assets/logo/logo-light.svg"
-          type="image/<generated>"
-          sizes="<generated>"
-        />
-      </head>
-      <body className={inter.className}>
-        <AlertBar />
-        <Providers>{children}</Providers>
-        <Toaster />
+    <html lang="pl" suppressHydrationWarning>
+      <body className={cn(poppins.className, "antialiased")}>
+        <Providers>
+          <div className="mx-auto max-w-[1920px]">
+            {alert && <AlertBar data={alert} />}
+            {children}
+          </div>
+        </Providers>
       </body>
     </html>
   )

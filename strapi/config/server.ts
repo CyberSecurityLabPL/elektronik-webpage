@@ -1,14 +1,28 @@
-export default ({ env }) => {
-  console.log(env("APP_KEYS"))
+import cronTasks from "./cron-tasks";
 
-  return {	
-    host: env('HOST', '0.0.0.0'),
-    port: env.int('PORT', 1337),
+export default ({ env }) => {
+  return {
+    host: env("HOST", "0.0.0.0"),
+    port: env.int("PORT", 1337),
+    url: env("HOST_URL"),
+    proxy: true,
     app: {
-      keys: env.array('APP_KEYS'),
+      keys: env.array("APP_KEYS"),
     },
     webhooks: {
-      populateRelations: env.bool('WEBHOOKS_POPULATE_RELATIONS', false),
+      populateRelations: env.bool("WEBHOOKS_POPULATE_RELATIONS", false),
     },
-  }
+    cron: {
+      enabled: true,
+      tasks: cronTasks,
+    },
+    middleware: {
+      settings: {
+        public: {
+          index: false,
+          defaultIndex: false,
+        },
+      },
+    },
+  };
 };

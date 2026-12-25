@@ -1,25 +1,10 @@
-import { getSubstitutions, getSubstitutionsPage } from "@/lib/api"
+import { addSchoolDays, getToday, isWeekendDay } from "@/lib/utils"
+import { redirect } from "next/navigation"
 
-import { Metadata, ResolvingMetadata } from "next"
-import SubstitutionsDisplay from "@/components/SubstitutionsDisplay"
+/** Redirects to today's substitutions (or Monday's during the weekend). */
+export default function SubstitutionsIndexPage() {
+  const today = getToday()
+  const day = isWeekendDay(today) ? addSchoolDays(today, 1) : today
 
-export async function generateMetadata(): Promise<Metadata> {
-  const { seo } = await getSubstitutionsPage()
-
-  return {
-    title: seo.metaTitle,
-    description: seo.metaDescription,
-    keywords: seo.keywords,
-  }
-}
-
-export default async function SubstitutionPage() {
-  const data = await getSubstitutionsPage()
-  const sub = await getSubstitutions(1)
-
-  return (
-    <main className="flex w-full flex-col items-center gap-4">
-      <SubstitutionsDisplay page={data} initial={sub} />
-    </main>
-  )
+  redirect(`/zastepstwa/${day}`)
 }

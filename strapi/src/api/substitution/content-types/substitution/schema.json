@@ -1,0 +1,24 @@
+{
+  "kind": "collectionType",
+  "collectionName": "substitutions",
+  "info": {
+    "singularName": "substitution",
+    "pluralName": "substitutions",
+    "displayName": "Substitution",
+    "description": ""
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "date": {
+      "type": "date",
+      "unique": true,
+      "required": true
+    },
+    "substitutions": {
+      "type": "richtext"
+    }
+  }
+}

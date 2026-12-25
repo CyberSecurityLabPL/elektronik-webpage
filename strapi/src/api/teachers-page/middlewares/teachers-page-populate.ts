@@ -2,35 +2,27 @@
  * `jobs-page-populate` middleware
  */
 
-import { Strapi } from '@strapi/strapi';
-
 const populate = {
   populate: {
     teacher_groups: {
-	    populate: {
-	    	teachers: {
-			populate: true
-		},
-		image: {
-			populate: true
-		}
-	    }
-	},
-    seo: {
-      populate: true
-    }
-  }
-}
+      populate: {
+        teachers: {
+          populate: {
+            image: true,
+          },
+        },
+      },
+    },
+    seo: true,
+  },
+};
 
-export default (config, { strapi }: { strapi: Strapi }) => {
-  // Add your own logic here.
+export default (config, { strapi }: { strapi: any }) => {
   return async (ctx, next) => {
-    strapi.log.info('In teachers-page-populate middleware.');
-
     ctx.query = {
-    	...populate,
-	...ctx.query
-    }
+      ...populate,
+      ...ctx.query,
+    };
 
     await next();
   };

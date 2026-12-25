@@ -1,18 +1,21 @@
-export default {
-  /**
-   * An asynchronous register function that runs before
-   * your application is initialized.
-   *
-   * This gives you an opportunity to extend code.
-   */
-  register(/*{ strapi }*/) {},
+const READ_ACTIONS = ["findOne", "findFirst", "findMany", "count"];
 
-  /**
-   * An asynchronous bootstrap function that runs before
-   * your application gets started.
-   *
-   * This gives you an opportunity to set up your data model,
-   * run jobs, or perform some special logic.
-   */
-  bootstrap(/*{ strapi }*/) {},
+export default {
+  register({ strapi }) {
+    // Strapi oddaje szkice każdemu, kto doda do adresu `?status=draft`.
+    // Przez API widzi je tylko klient z tokenem, reszta dostaje opublikowane.
+    strapi.documents.use((context, next) => {
+      const state = strapi.requestContext.get()?.state;
+
+      if (
+        state?.route?.info?.type === "content-api" &&
+        state.auth?.strategy?.name !== "content-api-token" &&
+        READ_ACTIONS.includes(context.action)
+      ) {
+        context.params = { ...context.params, status: "published" };
+      }
+
+      return next();
+    });
+  },
 };

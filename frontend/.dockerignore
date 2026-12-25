@@ -6,3 +6,9 @@ dist
 .next
 Dockerfile2
 pnpm*
+*.tsbuildinfo
+
+# Secrets never go into the image – the runtime env comes from
+# docker-compose (env_file / volume).
+.env
+.env.*

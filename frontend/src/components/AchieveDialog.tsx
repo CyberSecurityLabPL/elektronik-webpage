@@ -1,40 +1,40 @@
-import { Button } from "@/components/ui/button"
 import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
-import { Separator } from "./ui/separator"
 import { ReactNode } from "react"
+import { Separator } from "./ui/separator"
 
 export default function AchieveDialog({
   date,
-  opis,
+  description,
   children,
   name,
 }: {
-  date: string
-  opis: string
+  date?: string
+  description?: string | null
   children?: ReactNode
-  name: string
+  name?: string | null
 }) {
   return (
     <Dialog>
-      <DialogTrigger asChild>{children}</DialogTrigger>
+      {/* A real button, so the card can be opened with the keyboard. */}
+      <DialogTrigger className="flex w-full justify-center rounded-3xl text-left focus-visible:outline-2 focus-visible:outline-primary">
+        {children}
+      </DialogTrigger>
       <DialogContent className="sm:max-w-[500px]">
         <DialogHeader>
-          <DialogTitle className="w-11/12"></DialogTitle>
-          <DialogDescription>
-            <div className=" text-lg font-semibold text-black">{name}</div>
-            {date}
-          </DialogDescription>
+          <DialogTitle className="w-11/12 text-lg">{name}</DialogTitle>
+          {date && <DialogDescription>{date}</DialogDescription>}
         </DialogHeader>
         <Separator />
-        <div className="text-sm font-medium">{opis}</div>
+        <div className="whitespace-pre-line text-sm font-medium">
+          {description}
+        </div>
       </DialogContent>
     </Dialog>
   )

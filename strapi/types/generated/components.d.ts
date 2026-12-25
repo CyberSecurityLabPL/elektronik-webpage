@@ -1,306 +1,239 @@
-import type { Schema, Attribute } from '@strapi/strapi';
+import type { Schema, Struct } from '@strapi/strapi';
 
-export interface BlocksBenefits extends Schema.Component {
+export interface BlocksBenefits extends Struct.ComponentSchema {
   collectionName: 'components_blocks_benefits';
   info: {
+    description: '';
     displayName: 'Benefits';
     icon: 'check';
   };
   attributes: {
-    sectionId: Attribute.String;
-    benefitCard: Attribute.Component<'elements.benefit-card', true>;
+    benefitCard: Schema.Attribute.Component<'elements.benefit-card', true>;
+    sectionId: Schema.Attribute.String;
   };
 }
 
-export interface BlocksContact extends Schema.Component {
-  collectionName: 'components_blocks_contacts';
-  info: {
-    displayName: 'Contact';
-    icon: 'phone';
-  };
-  attributes: {
-    heading: Attribute.String;
-    description: Attribute.String;
-    form: Attribute.Component<'elements.form'>;
-  };
-}
-
-export interface BlocksFaq extends Schema.Component {
+export interface BlocksFaq extends Struct.ComponentSchema {
   collectionName: 'components_blocks_faqs';
   info: {
+    description: '';
     displayName: 'FAQ';
     icon: 'question';
-    description: '';
   };
   attributes: {
-    title: Attribute.String;
-    description: Attribute.String;
-    questions: Attribute.Relation<
-      'blocks.faq',
-      'oneToMany',
-      'api::question.question'
-    >;
-    linkButton: Attribute.Component<'elements.button-link'>;
-    sectionId: Attribute.String;
+    description: Schema.Attribute.String;
+    linkButton: Schema.Attribute.Component<'elements.button-link', false>;
+    questions: Schema.Attribute.Relation<'oneToMany', 'api::question.question'>;
+    sectionId: Schema.Attribute.String;
+    title: Schema.Attribute.String;
   };
 }
 
-export interface BlocksHero extends Schema.Component {
+export interface BlocksHero extends Struct.ComponentSchema {
   collectionName: 'components_blocks_heroes';
   info: {
+    description: '';
     displayName: 'Hero';
     icon: 'grid';
-    description: '';
   };
   attributes: {
-    heading: Attribute.String;
-    text: Attribute.Text;
-    link: Attribute.Component<'elements.button-link'>;
-    Image: Attribute.Media;
-    sectionId: Attribute.String;
+    heading: Schema.Attribute.String;
+    images: Schema.Attribute.Media<'images', true> & Schema.Attribute.Required;
+    linkPrimary: Schema.Attribute.Component<'elements.button-link', false>;
+    linkSecondary: Schema.Attribute.Component<'elements.button-link', false>;
+    sectionId: Schema.Attribute.String;
+    text: Schema.Attribute.Text;
   };
 }
 
-export interface BlocksMap extends Schema.Component {
+export interface BlocksMap extends Struct.ComponentSchema {
   collectionName: 'components_blocks_maps';
   info: {
+    description: '';
     displayName: 'Map';
     icon: 'pinMap';
-    description: '';
   };
   attributes: {
-    title: Attribute.String;
-    Content: Attribute.Text;
-    phoneNumber: Attribute.String;
-    email: Attribute.Email;
-    location: Attribute.String;
-    sectionId: Attribute.String;
+    Content: Schema.Attribute.Text;
+    email: Schema.Attribute.Email;
+    location: Schema.Attribute.String;
+    phoneNumber: Schema.Attribute.String;
+    sectionId: Schema.Attribute.String;
+    title: Schema.Attribute.String;
   };
 }
 
-export interface BlocksNews extends Schema.Component {
+export interface BlocksNews extends Struct.ComponentSchema {
   collectionName: 'components_blocks_news';
   info: {
     displayName: 'News';
     icon: 'layer';
   };
   attributes: {
-    sectionId: Attribute.String;
-    heading: Attribute.String;
+    heading: Schema.Attribute.String;
+    sectionId: Schema.Attribute.String;
   };
 }
 
-export interface BlocksOverview extends Schema.Component {
+export interface BlocksOverview extends Struct.ComponentSchema {
   collectionName: 'components_blocks_overviews';
   info: {
+    description: '';
     displayName: 'Overview';
     icon: 'layout';
-    description: '';
   };
   attributes: {
-    sectionId: Attribute.String;
-    row: Attribute.Component<'elements.overview-row', true>;
+    row: Schema.Attribute.Component<'elements.overview-row', true>;
+    sectionId: Schema.Attribute.String;
   };
 }
 
-export interface BlocksPricing extends Schema.Component {
-  collectionName: 'components_blocks_pricings';
-  info: {
-    displayName: 'Pricing';
-  };
-  attributes: {
-    Name: Attribute.String;
-    Description: Attribute.String;
-  };
-}
-
-export interface BlocksRow extends Schema.Component {
-  collectionName: 'components_blocks_rows';
-  info: {
-    displayName: 'Row';
-  };
-  attributes: {
-    Card: Attribute.Component<'elements.card', true>;
-  };
-}
-
-export interface BlocksSponsors extends Schema.Component {
-  collectionName: 'components_blocks_sponsors';
-  info: {
-    displayName: 'Sponsors';
-    icon: 'shoppingCart';
-  };
-  attributes: {
-    sectionId: Attribute.String;
-    sponsors: Attribute.Relation<
-      'blocks.sponsors',
-      'oneToMany',
-      'api::sponsor.sponsor'
-    >;
-  };
-}
-
-export interface ElementsBenefitCard extends Schema.Component {
+export interface ElementsBenefitCard extends Struct.ComponentSchema {
   collectionName: 'components_elements_benefit_cards';
   info: {
+    description: '';
     displayName: 'Benefit Card';
     icon: 'magic';
-    description: '';
   };
   attributes: {
-    title: Attribute.String;
-    content: Attribute.Text;
+    content: Schema.Attribute.Text;
+    image: Schema.Attribute.Media<'images'>;
+    title: Schema.Attribute.String;
   };
 }
 
-export interface ElementsButtonLink extends Schema.Component {
+export interface ElementsButtonLink extends Struct.ComponentSchema {
   collectionName: 'components_elements_button_links';
   info: {
-    displayName: 'Button Link';
     description: '';
+    displayName: 'Button Link';
   };
   attributes: {
-    title: Attribute.String;
-    link: Attribute.String;
-    isExternal: Attribute.Boolean & Attribute.DefaultTo<false>;
-    type: Attribute.Enumeration<['default', 'secondary', 'outline']>;
+    isExternal: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
+    link: Schema.Attribute.String;
+    title: Schema.Attribute.String;
+    type: Schema.Attribute.Enumeration<['default', 'secondary', 'outline']> &
+      Schema.Attribute.DefaultTo<'default'>;
   };
 }
 
-export interface ElementsCard extends Schema.Component {
-  collectionName: 'components_elements_cards';
+export interface ElementsNewsRedirectButton extends Struct.ComponentSchema {
+  collectionName: 'components_elements_news_redirect_buttons';
   info: {
-    displayName: 'Card';
-    icon: 'cube';
+    displayName: 'News Redirect Button';
   };
   attributes: {
-    Image: Attribute.Media;
-    Heading: Attribute.String;
-    Description: Attribute.Text;
+    name: Schema.Attribute.String;
+    url: Schema.Attribute.String;
   };
 }
 
-export interface ElementsForm extends Schema.Component {
-  collectionName: 'components_elements_forms';
-  info: {
-    displayName: 'Form';
-  };
-  attributes: {
-    header: Attribute.String;
-    description: Attribute.String;
-    input: Attribute.Component<'elements.input', true>;
-    button: Attribute.Component<'elements.button-link'>;
-  };
-}
-
-export interface ElementsInput extends Schema.Component {
-  collectionName: 'components_elements_inputs';
-  info: {
-    displayName: 'Input';
-  };
-  attributes: {
-    placeholder: Attribute.String;
-    label: Attribute.String;
-    inputType: Attribute.String;
-  };
-}
-
-export interface ElementsOverviewRow extends Schema.Component {
+export interface ElementsOverviewRow extends Struct.ComponentSchema {
   collectionName: 'components_elements_overview_rows';
   info: {
+    description: '';
     displayName: 'Overview Row';
     icon: 'bulletList';
   };
   attributes: {
-    Title: Attribute.String;
-    Description: Attribute.Text;
-    Image: Attribute.Media;
+    description: Schema.Attribute.Text;
+    image: Schema.Attribute.Media<'images'>;
+    subTitle: Schema.Attribute.String;
+    title: Schema.Attribute.String;
   };
 }
 
-export interface SharedMetaSocial extends Schema.Component {
+export interface SharedMetaSocial extends Struct.ComponentSchema {
   collectionName: 'components_shared_meta_socials';
   info: {
     displayName: 'metaSocial';
     icon: 'project-diagram';
   };
   attributes: {
-    socialNetwork: Attribute.Enumeration<['Facebook', 'Twitter']> &
-      Attribute.Required;
-    title: Attribute.String &
-      Attribute.Required &
-      Attribute.SetMinMaxLength<{
-        maxLength: 60;
-      }>;
-    description: Attribute.String &
-      Attribute.Required &
-      Attribute.SetMinMaxLength<{
+    description: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
         maxLength: 65;
       }>;
-    image: Attribute.Media;
+    image: Schema.Attribute.Media<'images' | 'files' | 'videos'>;
+    socialNetwork: Schema.Attribute.Enumeration<['Facebook', 'Twitter']> &
+      Schema.Attribute.Required;
+    title: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 60;
+      }>;
   };
 }
 
-export interface SharedSeo extends Schema.Component {
+export interface SharedSeo extends Struct.ComponentSchema {
   collectionName: 'components_shared_seos';
   info: {
+    description: '';
     displayName: 'seo';
     icon: 'search';
   };
   attributes: {
-    metaTitle: Attribute.String &
-      Attribute.Required &
-      Attribute.SetMinMaxLength<{
+    canonicalURL: Schema.Attribute.String;
+    keywords: Schema.Attribute.Text;
+    metaDescription: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 220;
+        minLength: 150;
+      }>;
+    metaImage: Schema.Attribute.Media<'images' | 'files' | 'videos'>;
+    metaRobots: Schema.Attribute.String;
+    metaSocial: Schema.Attribute.Component<'shared.meta-social', true>;
+    metaTitle: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
         maxLength: 60;
       }>;
-    metaDescription: Attribute.String &
-      Attribute.Required &
-      Attribute.SetMinMaxLength<{
-        minLength: 50;
-        maxLength: 160;
-      }>;
-    metaImage: Attribute.Media;
-    metaSocial: Attribute.Component<'shared.meta-social', true>;
-    keywords: Attribute.Text;
-    metaRobots: Attribute.String;
-    structuredData: Attribute.JSON;
-    metaViewport: Attribute.String;
-    canonicalURL: Attribute.String;
+    metaViewport: Schema.Attribute.String;
+    structuredData: Schema.Attribute.JSON;
   };
 }
 
-export interface UtilityStringArray extends Schema.Component {
+export interface UtilityLesson extends Struct.ComponentSchema {
+  collectionName: 'components_utility_lessons';
+  info: {
+    displayName: 'Lesson';
+    icon: 'clock';
+  };
+  attributes: {
+    endDate: Schema.Attribute.Time;
+    startDate: Schema.Attribute.Time;
+  };
+}
+
+export interface UtilityStringArray extends Struct.ComponentSchema {
   collectionName: 'components_utility_string_arrays';
   info: {
     displayName: 'String Array';
     icon: 'archive';
   };
   attributes: {
-    value: Attribute.Text;
+    value: Schema.Attribute.Text;
   };
 }
 
-declare module '@strapi/types' {
-  export module Shared {
-    export interface Components {
+declare module '@strapi/strapi' {
+  export namespace Public {
+    export interface ComponentSchemas {
       'blocks.benefits': BlocksBenefits;
-      'blocks.contact': BlocksContact;
       'blocks.faq': BlocksFaq;
       'blocks.hero': BlocksHero;
       'blocks.map': BlocksMap;
       'blocks.news': BlocksNews;
       'blocks.overview': BlocksOverview;
-      'blocks.pricing': BlocksPricing;
-      'blocks.row': BlocksRow;
-      'blocks.sponsors': BlocksSponsors;
       'elements.benefit-card': ElementsBenefitCard;
       'elements.button-link': ElementsButtonLink;
-      'elements.card': ElementsCard;
-      'elements.form': ElementsForm;
-      'elements.input': ElementsInput;
+      'elements.news-redirect-button': ElementsNewsRedirectButton;
       'elements.overview-row': ElementsOverviewRow;
       'shared.meta-social': SharedMetaSocial;
       'shared.seo': SharedSeo;
+      'utility.lesson': UtilityLesson;
       'utility.string-array': UtilityStringArray;
     }
   }

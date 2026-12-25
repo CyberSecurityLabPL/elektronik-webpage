@@ -2,34 +2,24 @@
  * `navigation-populate` middleware
  */
 
-import { Strapi } from '@strapi/strapi';
 
 const populate = {
   populate: {
     logo: {
       fields: ["url"]
     },
-    timetable: {
-      populate: true
-    },
-    gradebook: {
-      populate: true
-    },
+    timetable: true,
+    gradebook: true,
     link_groups: {
       populate: {
-        links: {
-          populate: true
-        }
+        links: true
       }
     }
   }
 }
 
-export default (config, { strapi }: { strapi: Strapi }) => {
-  // Add your own logic here.
+export default (config, { strapi }: { strapi: any }) => {
   return async (ctx, next) => {
-    strapi.log.info('In navigation-populate middleware.');
-
     ctx.query = {
     	...populate,
 	...ctx.query

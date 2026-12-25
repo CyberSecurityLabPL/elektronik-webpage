@@ -2,36 +2,27 @@
  * `books-page-population` middleware
  */
 
-import { Strapi } from '@strapi/strapi';
-
 const populate = {
   populate: {
     book_groups: {
       populate: {
         books: {
           populate: {
-            image: {
-                populate: true
-            }
-          }
-        }
-      }
+            image: true,
+          },
+        },
+      },
     },
-    seo: {
-      populate: true
-    }
-  }
-}
+    seo: true,
+  },
+};
 
-export default (config, { strapi }: { strapi: Strapi }) => {
-  // Add your own logic here.
+export default (config, { strapi }: { strapi: any }) => {
   return async (ctx, next) => {
-    strapi.log.info('In books-page-population middleware.');
-
     ctx.query = {
-        ...populate,
-	...ctx.query
-    }
+      ...populate,
+      ...ctx.query,
+    };
 
     await next();
   };

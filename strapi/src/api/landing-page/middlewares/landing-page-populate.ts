@@ -1,45 +1,57 @@
-
-
 /**
  * `landing-page-populate` middleware
  */
 
 const populate = {
-    populate: {
-        blocks: {
-            populate: {
-                Image: {
-                    fields: ["name","alternativeText","url"]
-                },
-                link: {
-                    populate: true
-                },
-                row: {
-                    populate: true
-                },
-                benefitCard: {
-                    populate: true
-                },
-                questions: {
-                    populate: true
-                },
-                linkButton: {
-                    populate: true
-                }
-            }
-        }
-    }   
-}
-
+  populate: {
+    blocks: {
+      on: {
+        "blocks.hero": {
+          populate: {
+            images: {
+              fields: ["name", "alternativeText", "url"],
+            },
+            linkPrimary: true,
+            linkSecondary: true,
+          },
+        },
+        "blocks.faq": {
+          populate: {
+            questions: true,
+            linkButton: true,
+          },
+        },
+        "blocks.map": true,
+        "blocks.overview": {
+          populate: {
+            row: {
+              populate: {
+                image: true,
+              },
+            },
+          },
+        },
+        "blocks.benefits": {
+          populate: {
+            benefitCard: {
+              populate: {
+                image: true,
+              },
+            },
+          },
+        },
+        "blocks.news": true,
+      },
+    },
+    seo: true,
+  },
+};
 module.exports = (config, { strapi }) => {
-  // Add your own logic here.
   return async (ctx, next) => {
-    strapi.log.info('In landing-page-populate middleware.');
-
     ctx.query = {
       ...populate,
-      ...ctx.query
-    }
+      ...ctx.query,
+    };
 
     await next();
   };

@@ -2,7 +2,6 @@ import {
   Card,
   CardContent,
   CardDescription,
-  CardFooter,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
@@ -14,22 +13,23 @@ export default function ParentCard({
   position,
   description,
 }: {
-  name: string
+  name?: string | null
   src: string
-  position: string
-  description: string
+  position?: string | null
+  description?: string | null
 }) {
   return (
-    <Card className=" flex h-64 w-4/5 shadow-sm sm:w-96  md:w-[32rem]">
-      <div className="relative hidden h-full w-1/3 md:block">
+    <Card className="shadow-xs sm:w-lg flex h-64">
+      <div className="relative hidden h-full w-1/3 sm:block">
         <Image
-          className="rounded-l-md object-cover"
-          alt={`${name} img`}
+          className="rounded-l-md"
+          alt={name ?? ""}
           src={src}
+          sizes="171px"
           fill
         />
       </div>
-      <div className="h-full w-full md:w-2/3">
+      <div className="h-full w-full sm:w-2/3">
         <CardHeader>
           <CardTitle className="text-2xl font-bold leading-none text-primary">
             {name}

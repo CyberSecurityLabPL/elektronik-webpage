@@ -1,40 +1,39 @@
+import FileCard from "@/components/cards/FileCard"
 import Header from "@/components/Header"
-import { ReactNode } from "react"
-import FileCard from "@/components/cards/FIleCard"
+import PageEnterAnimation from "@/components/PageEnterAnimation"
 import { getDocuments } from "@/lib/api"
-import { Metadata, ResolvedMetadata, ResolvingMetadata } from "next"
+import { cmsMetadata } from "@/lib/metadata"
+import { notFound } from "next/navigation"
+import { ReactNode } from "react"
 
-export async function generateMetadata(): Promise<Metadata> {
-  const { seo } = await getDocuments()
-
-  return {
-    title: seo?.metaTitle ?? "",
-    description: seo?.metaDescription ?? "",
-    keywords: seo?.keywords ?? "",
-  }
-}
+export const generateMetadata = () =>
+  cmsMetadata(getDocuments, { title: "Elektronik - Dokumenty" })
 
 export default async function DocumentsPage() {
   const data = await getDocuments()
 
+  if (!data) notFound()
+
   return (
-    <main className="flex w-full flex-col items-center ">
-      <Header title={data?.heading} />
-      <div className="flex w-full flex-col items-center justify-center">
-        {data.document_groups.map((item: any) => (
-          <FileGroup key={item.title} title={item.title}>
-            {item.documents.map((file: any) => (
-              <FileCard
-                key={file.name}
-                name={file.name}
-                date={file.date}
-                fileType={file.file.ext}
-                url={file.file.url}
-              />
-            ))}
+    <main className="flex w-full flex-col items-center">
+      <Header title={data.heading ?? "Dokumenty"} />
+      <PageEnterAnimation className="flex w-full flex-col items-center justify-center">
+        {data.document_groups?.map((item) => (
+          <FileGroup key={item.id} title={item.title ?? "Dokumenty"}>
+            {item.documents?.map(({ file, ...document }) =>
+              file?.url ? (
+                <FileCard
+                  key={document.id}
+                  name={document.name || file.name}
+                  date={document.date || document.createdAt}
+                  fileType={file.ext}
+                  url={file.url}
+                />
+              ) : null
+            )}
           </FileGroup>
         ))}
-      </div>
+      </PageEnterAnimation>
     </main>
   )
 }
@@ -48,7 +47,7 @@ function FileGroup({
 }) {
   return (
     <div className="mb-16 flex w-full flex-col justify-center">
-      <div className="flex w-full justify-center text-left text-2xl font-semibold text-slate-500 md:justify-start md:px-16">
+      <div className="flex w-full justify-center text-left text-2xl font-semibold text-slate-500 hc:text-primary md:justify-start md:px-16">
         {title}
       </div>
       <div className="mt-4 flex w-full items-center justify-center">

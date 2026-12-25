@@ -1,80 +1,67 @@
-import React from "react"
 import Header from "@/components/Header"
+import PageEnterAnimation from "@/components/PageEnterAnimation"
 import {
   Table,
   TableBody,
-  TableCaption,
   TableCell,
-  TableFooter,
   TableHead,
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
 import { getApprenticeships } from "@/lib/api"
-import { formatDateYear } from "@/lib/utils"
-import { Metadata, ResolvingMetadata } from "next"
+import { formatDateMonth, formatDateYear } from "@/lib/utils"
+import { cmsMetadata } from "@/lib/metadata"
+import { notFound } from "next/navigation"
 
-export async function generateMetadata(): Promise<Metadata> {
-  const { seo } = await getApprenticeships()
+export const generateMetadata = () =>
+  cmsMetadata(getApprenticeships, { title: "Elektronik - Praktyki zawodowe" })
 
-  return {
-    title: seo.metaTitle,
-    description: seo.metaDescription,
-    keywords: seo.keywords,
-  }
-}
-
-const page = async () => {
+export default async function Page() {
   const data = await getApprenticeships()
+
+  if (!data) notFound()
 
   return (
     <div className="w-full">
       <Header
-        title={data?.heading ?? "Praktyki Zawodowe"}
-        subtitle={
-          data.description ??
-          "Tutaj zobaczysz harmonogram praktyk na rok 2023/2024. Sprawdź kiedy twoja klasa ma praktyki"
-        }
+        title={data.heading ?? "Praktyki zawodowe"}
+        subtitle={data.description}
       />
-      <div className="flex w-full items-center justify-center">
-        <div className="w-full  pt-8 md:w-3/4 xl:w-1/2">
-          <Table className="bg-white pt-8 ">
-            <TableHeader className="text-xs md:text-base ">
-              <TableRow className="grid grid-cols-3">
-                <TableHead className="text-bold flex items-center justify-center ">
-                  Klasa
-                </TableHead>
-                <TableHead className="text-bold flex items-center justify-center ">
+      <PageEnterAnimation className="flex w-full items-center justify-center">
+        <div className="w-full pt-8 md:w-3/4 xl:w-1/2">
+          <Table className="bg-background">
+            <TableHeader className="text-xs md:text-base">
+              <TableRow>
+                <TableHead className="text-center font-bold">Klasa</TableHead>
+                <TableHead className="text-center font-bold">
                   Specjalizacja
                 </TableHead>
-                <TableHead className="text-bold flex items-center justify-center ">
-                  Termin Praktyk
+                <TableHead className="text-center font-bold">
+                  Termin praktyk
                 </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {data?.apprenticeships.map((row: any, index: number) => (
+              {data.apprenticeships?.map((row) => (
                 <TableRow
-                  key={row.class + index}
-                  className="grid grid-cols-3 hover:bg-muted/90"
+                  key={row.id}
+                  className="bg-background hover:bg-background-muted"
                 >
-                  <TableCell className="flex items-center justify-center text-center">
-                    {row.class}
-                  </TableCell>
-                  <TableCell className="flex items-center justify-center text-center">
+                  <TableCell className="text-center">{row.class}</TableCell>
+                  <TableCell className="text-center">
                     {row.specialization}
                   </TableCell>
-                  <TableCell className="flex items-center justify-center text-center">
-                    {formatDateYear(row.date)}
+                  <TableCell className="text-center">
+                    {formatDateMonth(row.dateStart) +
+                      " - " +
+                      formatDateYear(row.dateEnd)}
                   </TableCell>
                 </TableRow>
-              )) ?? "Brak danych"}
+              ))}
             </TableBody>
           </Table>
         </div>
-      </div>
+      </PageEnterAnimation>
     </div>
   )
 }
-
-export default page

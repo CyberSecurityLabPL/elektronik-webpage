@@ -1,80 +1,88 @@
 "use client"
 
+import { useTheme } from "next-themes"
 import { useEffect } from "react"
 
-interface color {
+interface RGBColor {
   r: number
   g: number
   b: number
 }
 
+const THEME_COLORS: Record<string, { start: RGBColor; end: RGBColor }> = {
+  light: {
+    start: { r: 49, g: 49, b: 241 }, // blue
+    end: { r: 38, g: 39, b: 39 }, // dark grey (footer)
+  },
+  "high-contrast": {
+    start: { r: 0, g: 255, b: 234 }, // turquoise
+    end: { r: 38, g: 39, b: 39 },
+  },
+}
+
+/**
+ * Fades the page scrollbar from the theme colour into the footer colour
+ * when the visitor reaches the bottom of the page.
+ */
 export default function ScrollBarProvider({
   children,
 }: {
   children: React.ReactNode
 }) {
+  const { resolvedTheme } = useTheme()
+
   useEffect(() => {
-    const start: color = { r: 53, g: 77, b: 252 }
-    const end: color = { r: 38, g: 39, b: 39 }
+    const colors = THEME_COLORS[resolvedTheme ?? ""] ?? THEME_COLORS.light
+    const style = document.body.style
+    let frame = 0
 
-    let color: color = start
+    const update = () => {
+      frame = 0
+      const { scrollY, innerHeight } = window
+      const scrollHeight = document.body.scrollHeight
+      const fadeArea = 800
 
-    const onScroll = () => {
-      const scrollArea = 800 + window.innerHeight
-
-      color = getRgbInBetween(
-        start,
-        end,
+      const progress =
         Math.round(
-          (Math.max(
-            window.scrollY - document.body.scrollHeight + scrollArea,
-            0
-          ) /
-            (scrollArea - window.innerHeight)) *
+          (Math.max(scrollY - scrollHeight + fadeArea + innerHeight, 0) /
+            fadeArea) *
             100
         ) / 100
+      const color = mix(colors.start, colors.end, Math.min(progress, 1))
+
+      const border =
+        scrollY === 0
+          ? "0 0 0 10px"
+          : scrollY + innerHeight >= scrollHeight
+            ? "10px 0 0 0"
+            : "10px 0 0 10px"
+
+      style.setProperty("--scroll-border", border)
+      style.setProperty(
+        "--scroll-thumb",
+        `rgb(${color.r}, ${color.g}, ${color.b})`
       )
-      const elem = document.body
-      if (window.scrollY == 0) {
-        elem.style.setProperty("--scroll-border", "0 0 0 10px")
-        elem.style.setProperty(
-          "--scroll-color",
-          `rgb(${color.r}, ${color.g}, ${color.b})`
-        )
-      } else if (
-        Math.round(
-          window.scrollY - document.body.scrollHeight + window.innerHeight
-        ) == 0
-      ) {
-        elem.style.setProperty("--scroll-border", "10px 0 0 0")
-        elem.style.setProperty(
-          "--scroll-color",
-          `rgb(${color.r}, ${color.g}, ${color.b})`
-        )
-      } else {
-        elem.style.setProperty("--scroll-border", "10px 0 0 10px")
-        elem.style.setProperty(
-          "--scroll-color",
-          `rgb(${color.r}, ${color.g}, ${color.b})`
-        )
-      }
     }
 
-    onScroll()
-    window.addEventListener("scroll", onScroll)
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(update)
+    }
 
+    update()
+    window.addEventListener("scroll", onScroll, { passive: true })
     return () => {
       window.removeEventListener("scroll", onScroll)
+      cancelAnimationFrame(frame)
     }
-  }, [])
+  }, [resolvedTheme])
 
   return <>{children}</>
 }
 
-function getRgbInBetween(start: color, end: color, perc: number): color {
+function mix(start: RGBColor, end: RGBColor, amount: number): RGBColor {
   return {
-    r: start.r - (start.r - end.r) * perc,
-    g: start.g - (start.g - end.g) * perc,
-    b: start.b - (start.b - end.b) * perc,
+    r: Math.round(start.r + (end.r - start.r) * amount),
+    g: Math.round(start.g + (end.g - start.g) * amount),
+    b: Math.round(start.b + (end.b - start.b) * amount),
   }
 }

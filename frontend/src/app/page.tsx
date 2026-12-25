@@ -1,43 +1,87 @@
 import Footer from "@/components/Footer"
 import Navbar from "@/components/Navbar"
-import Benefits from "@/components/landingpage/Benefits"
+import PageWrapper from "@/components/PageWrapper"
+import AboutQuote from "@/components/landingpage/AboutQuote"
+import AppPromo from "@/components/landingpage/AppPromo"
 import Faq from "@/components/landingpage/Faq"
 import Hero from "@/components/landingpage/Hero"
 import Map from "@/components/landingpage/Map"
 import News from "@/components/landingpage/News"
-import Overview from "@/components/landingpage/Overview"
+import Programs from "@/components/landingpage/Programs"
+import Stats from "@/components/landingpage/Stats"
+import WhyUs from "@/components/landingpage/WhyUs"
 import { getLandingPage } from "@/lib/api"
-import type { Metadata, ResolvingMetadata } from "next"
-import { revalidatePath } from "next/cache"
+import { seoToMetadata } from "@/lib/metadata"
+import { getSiteNavigation } from "@/lib/navigation"
+import { getSectionDataByName } from "@/lib/utils"
+import type { Metadata } from "next"
+
+// Most landing sections have static fallbacks, so a CMS outage should not
+// replace the whole page with an error screen.
+const getLandingPageSafe = () =>
+  getLandingPage().catch((error) => {
+    console.error(error)
+    return null
+  })
 
 export async function generateMetadata(): Promise<Metadata> {
-  const { seo } = await getLandingPage()
-
-  return {
-    title: seo.metaTitle,
-    description: seo.metaDescription,
-    keywords: seo.keywords,
-  }
+  const data = await getLandingPageSafe()
+  return seoToMetadata(data?.seo)
 }
 
+/**
+ * Landing page.
+ * Hero, News, Map and FAQ use data from Strapi (`landing-page` blocks),
+ * Programs uses the recruitment data (`recruitments-page`, same as /nabor),
+ * the remaining sections use static content from `src/content/landing.ts`.
+ */
 export default async function Home() {
-  const data = await getLandingPage()
+  const [data, navigation] = await Promise.all([
+    getLandingPageSafe(),
+    getSiteNavigation(),
+  ])
 
-  const Content = [Overview, Benefits, News, Map, Faq]
+  const hero = data ? getSectionDataByName("hero", data) : null
+  const news = data ? getSectionDataByName("news", data) : null
+  const map = data ? getSectionDataByName("map", data) : null
+  const faq = data ? getSectionDataByName("faq", data) : null
+
+  const faqSchema = faq?.questions?.length
+    ? {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        mainEntity: faq.questions.map((item) => ({
+          "@type": "Question",
+          name: item.question,
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: item.answer,
+          },
+        })),
+      }
+    : null
 
   return (
-    <main className="flex w-full flex-col justify-center ">
-      <Navbar />
-      <header className="flex flex-col ">
-        <Hero data={data?.blocks[0]} />
-        <div className="h-64 w-full bg-wave-transition bg-repeat-x"></div>
-      </header>
-      {/* Main content */}
-
-      {Content.map((Component, index) => (
-        <Component key={index} data={data?.blocks[index + 1]} />
-      ))}
-      <Footer />
-    </main>
+    <PageWrapper>
+      {faqSchema && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
+        />
+      )}
+      <Navbar navigation={navigation} />
+      <main className="flex w-full flex-col items-center overflow-x-hidden">
+        <Hero data={hero} />
+        <News data={news} />
+        <AppPromo />
+        <WhyUs />
+        <Programs />
+        <Stats />
+        <AboutQuote />
+        {map && <Map data={map} />}
+        {faq && <Faq data={faq} />}
+      </main>
+      <Footer groups={navigation.groups} />
+    </PageWrapper>
   )
 }

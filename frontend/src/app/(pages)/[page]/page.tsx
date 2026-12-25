@@ -1,39 +1,41 @@
 import Header from "@/components/Header"
-import { renderMarkdown } from "@/lib/utils"
-import { Separator } from "@/components/ui/separator"
+import PageEnterAnimation from "@/components/PageEnterAnimation"
 import { getPage } from "@/lib/api"
+import { seoToMetadata } from "@/lib/metadata"
+import { renderMarkdown } from "@/lib/markdown"
 import { Metadata } from "next"
+import { notFound } from "next/navigation"
 
 type Props = {
-  params: { page: string }
+  params: Promise<{ page: string }>
 }
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { seo } = await getPage(params.page)
+export async function generateMetadata(props: Props): Promise<Metadata> {
+  const { page: slug } = await props.params
+  const page = await getPage(slug).catch(() => null)
 
-  return {
-    title: seo?.metaTitle ?? "Elektronik - Untitled page",
-    description: seo?.metaDescription ?? "Not described page",
-    keywords: seo?.keywords ?? ["page", "strona", "ckziu", "zseis"],
-  }
+  if (!page) return { title: "Elektronik - Nie znaleziono strony" }
+
+  return seoToMetadata(page.seo, {
+    title: page.heading ?? "Elektronik",
+    description: page.description,
+  })
 }
 
-export default async function Page({ params }: { params: { page: string } }) {
-  const data = await getPage(params.page)
+export default async function Page(props: Props) {
+  const { page: slug } = await props.params
+  const page = await getPage(slug)
+
+  if (!page?.content) notFound()
 
   return (
     <main className="flex w-full flex-col items-center">
-      <Header
-        title={data?.heading ?? "Error 404"}
-        subtitle={data?.description ?? `Page /${params.page} not found!`}
-      />
-      <div
-        className={`flex w-full justify-center rounded-sm bg-background p-2 text-xs shadow-sm sm:text-base items-center${data?.content ? "" : "hidden"}`}
-      >
-        <div className="prose w-full p-4">
-          {data?.content ? renderMarkdown(data.content) : null}
+      <Header title={page.heading ?? ""} subtitle={page.description} />
+      <PageEnterAnimation className="shadow-xs flex w-full items-center justify-center rounded-sm bg-background p-2 text-xs sm:text-base">
+        <div className="prose w-full overflow-hidden p-4 hc:text-foreground prose-headings:hc:text-foreground prose-a:hc:text-primary prose-strong:hc:text-foreground">
+          {renderMarkdown(page.content)}
         </div>
-      </div>
+      </PageEnterAnimation>
     </main>
   )
 }

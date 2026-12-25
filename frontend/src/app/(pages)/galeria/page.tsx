@@ -1,53 +1,42 @@
-import LightGallery from "@/components/LightGallery"
+import Gallery, { type GalleryPhoto } from "@/components/Gallery"
 import Header from "@/components/Header"
 import { getImages } from "@/lib/api"
-import { Skeleton } from "@/components/ui/skeleton"
+import { getImage } from "@/lib/utils"
 import type { Metadata } from "next"
 
 export const metadata: Metadata = {
   title: "Elektronik - Galeria",
-  description: "Zobacz zdjęcia w naszej szkole!",
-  keywords: ["grafika", "zdjecia", "galeria", "ckziu", "zseis"],
+  description: "Zobacz zdjęcia z życia naszej szkoły!",
+  keywords: ["grafika", "zdjecia", "galeria", "ckziu"],
 }
 
-const Page = async () => {
-  const data = await getImages()
+export default async function Page() {
+  const images = await getImages()
+
+  // Only what the gallery needs is sent to the browser, not the whole
+  // Strapi response with every image format.
+  const photos: GalleryPhoto[] = (images ?? []).flatMap((file) =>
+    file.mime?.startsWith("image/") && file.width && file.height
+      ? {
+          id: file.id,
+          alt: file.alternativeText || file.caption || "",
+          width: file.width,
+          height: file.height,
+          src: getImage(file.url),
+          preview: getImage(file.formats?.large?.url ?? file.url),
+          thumb: getImage(file.formats?.thumbnail?.url ?? file.url),
+        }
+      : []
+  )
+
   return (
     <div className="flex h-full w-full flex-col items-center justify-center">
       <Header title="Galeria" subtitle="Zobacz zdjęcia naszej szkoły." />
-      <section className="grid w-full auto-rows-[10px] grid-cols-[repeat(auto-fit,_minmax(250px,_1fr))]">
-        {data.files.map(
-          (
-            item: {
-              id: number
-              name: string
-              url: string
-              width: number
-              height: number
-            },
-            idx: any
-          ) => {
-            const widtHeightRatio = item.height / item.width
-            const galleryHeight = Math.ceil(250 * widtHeightRatio)
-            const photoSpans = Math.ceil(galleryHeight / 10) + 1
-            return (
-              <LightGallery
-                key={item.id}
-                url={process.env.NEXT_PUBLIC_BACKEND_URL + item.url}
-                name={item.name}
-                data={data}
-                item={item}
-                idx={idx}
-                photoSpans={photoSpans}
-                height={item.height}
-                width={item.width}
-              />
-            )
-          }
-        )}
-      </section>
+      {photos.length ? (
+        <Gallery photos={photos} />
+      ) : (
+        <p className="text-muted-foreground">Brak zdjęć w galerii.</p>
+      )}
     </div>
   )
 }
-
-export default Page
