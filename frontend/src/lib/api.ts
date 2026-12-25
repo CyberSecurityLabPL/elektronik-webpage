@@ -153,42 +153,96 @@ export const getLuckyNumber = () =>
 /* -------------------------------- Articles -------------------------------- */
 
 export interface ArticlesPage {
-  /** The newest article, only returned for the first page. */
-  featured: S.StrapiArticle | null
   articles: S.StrapiArticle[]
-  page: number
+  /** Number of articles on all pages. */
+  total: number
   pageCount: number
 }
 
-/**
- * The newest article is shown separately ("featured") on the first page,
- * the regular list starts from the second newest one.
- */
-export async function getArticles(page = 1): Promise<ArticlesPage> {
-  const isFirstPage = page === 1
-  const start = isFirstPage ? 0 : 1 + (page - 1) * PAGINATION_LIMIT
-  const limit = isFirstPage ? PAGINATION_LIMIT + 1 : PAGINATION_LIMIT
+const ARTICLES_SORT = ["customDate:desc", "publishedAt:desc"]
 
+/** One page of the news list, the newest articles first. */
+export async function getArticles(page = 1): Promise<ArticlesPage> {
   const json = await strapiFetch<{
     data: S.StrapiArticle[]
     meta: { pagination: { total: number } }
   }>("/articles", {
     query: {
-      sort: ["customDate:desc", "publishedAt:desc"],
-      pagination: { start, limit },
+      sort: ARTICLES_SORT,
+      pagination: {
+        start: (page - 1) * PAGINATION_LIMIT,
+        limit: PAGINATION_LIMIT,
+      },
     },
     tags: ["articles"],
   })
 
-  const items = json?.data ?? []
   const total = json?.meta?.pagination?.total ?? 0
 
   return {
-    featured: isFirstPage ? items[0] ?? null : null,
-    articles: isFirstPage ? items.slice(1) : items,
-    page,
-    pageCount: Math.max(1, Math.ceil((total - 1) / PAGINATION_LIMIT)),
+    articles: json?.data ?? [],
+    total,
+    pageCount: Math.max(1, Math.ceil(total / PAGINATION_LIMIT)),
   }
+}
+
+/** Keeps every response below the 2 MB limit of the Next.js data cache. */
+const ALL_ARTICLES_CHUNK = 500
+
+/**
+ * Every article with its content, for searching. Strapi can't do that: in
+ * SQLite `$containsi` ignores case only for ASCII letters, so "ŁUKASZ" or
+ * "swieta" would find nothing.
+ */
+export async function getAllArticles(): Promise<S.StrapiArticle[]> {
+  const getChunk = (index: number) =>
+    strapiFetch<{
+      data: S.StrapiArticle[]
+      meta: { pagination: { total: number } }
+    }>("/articles", {
+      query: {
+        fields: ["title", "description", "content", "customDate", "createdAt"],
+        populate: { image: { fields: ["url", "alternativeText"] } },
+        sort: ARTICLES_SORT,
+        pagination: {
+          start: index * ALL_ARTICLES_CHUNK,
+          limit: ALL_ARTICLES_CHUNK,
+        },
+      },
+      tags: ["articles"],
+    })
+
+  const first = await getChunk(0)
+  const total = first?.meta.pagination.total ?? 0
+  const chunkCount = Math.ceil(total / ALL_ARTICLES_CHUNK)
+  const rest = await Promise.all(
+    Array.from({ length: Math.max(0, chunkCount - 1) }, (_, i) =>
+      getChunk(i + 1)
+    )
+  )
+
+  return [first, ...rest].flatMap((chunk) => chunk?.data ?? [])
+}
+
+/** The dates of the oldest and the newest article. */
+export const getArticlesDateRange = () => {
+  const getEdge = async (order: "asc" | "desc") => {
+    const json = await strapiFetch<{ data: { customDate: string }[] }>(
+      "/articles",
+      {
+        query: {
+          fields: ["customDate"],
+          filters: { customDate: { $notNull: true } },
+          sort: [`customDate:${order}`],
+          pagination: { start: 0, limit: 1 },
+        },
+        tags: ["articles"],
+      }
+    )
+    return json?.data?.[0]?.customDate
+  }
+
+  return optional(Promise.all([getEdge("asc"), getEdge("desc")]))
 }
 
 export const getArticle = (documentId: string) =>

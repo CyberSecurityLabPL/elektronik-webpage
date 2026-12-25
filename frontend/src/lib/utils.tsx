@@ -117,6 +117,14 @@ export function formatDayMonthYear(
   return `${p.day} ${p.month} ${p.year}`
 }
 
+/** `grudzień 2026` */
+export function formatMonthYear(date?: string | null) {
+  // On its own the month is in the nominative ("grudzień", not "grudnia").
+  const { month } = formatParts(date, { month: "long" })
+  const { year } = formatParts(date, { year: "numeric" })
+  return `${month} ${year}`
+}
+
 /** Today's date in the school's time zone as `yyyy-MM-dd`. */
 export const getToday = () => formatStrapiDate(new Date())
 
@@ -186,6 +194,7 @@ export function markdownToPlainText(content?: string | null, max = 220) {
     .replace(/\[([^\]]*)]\([^)]*\)/g, "$1") // links -> text
     .replace(/<[^>]+>/g, " ") // html
     .replace(/&nbsp;/g, " ")
+    .replace(/\\([\\`*_{}[\]()#+\-.!~|>])/g, "$1") // escaped characters
     .replace(/^\s{0,3}(#{1,6}|>|[-*+]|\d+\.)\s+/gm, "") // headings, quotes, lists
     .replace(/[*_~`|]+/g, "") // emphasis, code, table pipes
     .replace(/\s+/g, " ")

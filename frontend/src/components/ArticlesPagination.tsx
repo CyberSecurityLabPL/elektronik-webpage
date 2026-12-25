@@ -14,16 +14,13 @@ const VISIBLE_PAGES = 5
 export default function ArticlesPagination({
   page,
   pageCount,
-  goToId,
+  getUrl: url,
 }: {
   page: number
   pageCount: number
-  goToId?: string
+  getUrl: (page: number) => string
 }) {
   if (pageCount <= 1) return null
-
-  const url = (target: number) =>
-    `/aktualnosci?page=${target}${goToId ? `#${goToId}` : ""}`
 
   let start = Math.max(1, page - Math.floor(VISIBLE_PAGES / 2))
   const end = Math.min(pageCount, start + VISIBLE_PAGES - 1)
@@ -32,7 +29,7 @@ export default function ArticlesPagination({
   const pages = Array.from({ length: end - start + 1 }, (_, i) => start + i)
 
   return (
-    <Pagination>
+    <Pagination aria-label="Strony aktualności">
       <PaginationContent className="flex-wrap justify-center">
         {page > 1 && (
           <PaginationItem>
