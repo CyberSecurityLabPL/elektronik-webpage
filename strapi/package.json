@@ -10,7 +10,6 @@
     "strapi": "strapi"
   },
   "dependencies": {
-    "@_sh/strapi-plugin-ckeditor": "^6.0.0",
     "@strapi-community/plugin-seo": "^2.1.1",
     "@strapi/design-system": "^2.2.0",
     "@strapi/plugin-documentation": "^5.41.1",
@@ -22,8 +21,6 @@
     "react": "^18.0.0",
     "react-dom": "^18.0.0",
     "react-router-dom": "^6.30.3",
-    "strapi-health-plugin": "^1.1.1",
-    "strapi-plugin-file-system": "1.0.10",
     "styled-components": "6.1.17"
   },
   "author": {
@@ -36,10 +33,5 @@
     "node": ">=18.0.0 <=20.x.x",
     "npm": ">=6.0.0"
   },
-  "license": "MIT",
-  "overrides": {
-    "strapi-plugin-file-system": {
-      "@strapi/strapi": "^5.41.1"
-    }
-  }
+  "license": "MIT"
 }
