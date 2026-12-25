@@ -1,0 +1,59 @@
+# Wersja testowa na serwerze: działa obok produkcji, na kopii bazy.
+# Produkcyjna baza i pliki nie są zmieniane (zdjęcia tylko do odczytu, więc
+# wgrywanie plików w testowym panelu nie zadziała).
+#
+#   mkdir -m 700 ../elektronik-test-data
+#   python3 -c 'import sqlite3; sqlite3.connect("strapi/data/data.db").backup(sqlite3.connect("../elektronik-test-data/data.db"))'
+#   docker compose -f docker-compose.yml -f docker-compose.test.yml up -d --build --wait
+#
+# Dostęp ze swojego komputera przez tunel:
+#   ssh -L 3101:127.0.0.1:3101 -L 5100:127.0.0.1:5100 elektronik
+#   strona: http://localhost:3101   panel: http://localhost:5100/admin
+#
+# Sprzątanie (kopia bazy zawiera konta administratorów):
+#   docker compose -f docker-compose.yml -f docker-compose.test.yml down -v
+#   rm -r ../elektronik-test-data
+
+name: elektronik-test
+
+services:
+  frontend:
+    image: elektronik-frontend:test
+    container_name: elektronik-frontend-test
+    restart: "no"
+    ports: !override
+      - "127.0.0.1:3101:3001"
+    environment:
+      NEXT_PUBLIC_BASE_URL: http://localhost:3101
+
+  strapi:
+    image: elektronik-strapi:test
+    container_name: elektronik-strapi-test
+    restart: "no"
+    build:
+      args:
+        # Bez tego testowy panel zapisywałby zmiany w produkcyjnym Strapi.
+        HOST_URL: http://localhost:5100
+    environment:
+      HOST_URL: http://localhost:5100
+      DATABASE_FILENAME: data/data.db
+      # Maile i powiadomienia celowo donikąd nie trafiają
+      SMTPHOST: 127.0.0.1
+      DISCORD_WEBHOOK_URL: http://127.0.0.1:9/
+    ports: !override
+      - "127.0.0.1:5100:5000"
+    volumes: !override
+      - ../elektronik-test-data:/opt/app/data
+      - ./strapi/public:/opt/app/public:ro
+      - ./strapi/serviceAccountKey.json:/opt/app/serviceAccountKey.json:ro
+      - strapi-docs:/opt/app/src/extensions/documentation
+
+volumes:
+  strapi-docs:
+
+networks:
+  elektronik-network:
+    name: elektronik-test
+    ipam: !override
+      config:
+        - subnet: 198.18.1.0/24
