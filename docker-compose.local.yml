@@ -1,0 +1,103 @@
+# Lokalne testy całości (frontend + Strapi) na pustej bazie, bez kontaktu
+# z produkcją. Nie używać na serwerze.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build --wait
+#
+# Strona: http://localhost:3001 (plan: login local, hasło local)
+# Panel:  http://localhost:5000/admin
+#
+# Za pierwszym razem trzeba dać frontendowi dostęp do treści:
+#   1. założyć konto w panelu (istnieje tylko w lokalnej bazie),
+#   2. Settings → API Tokens → nowy token typu "Read-only",
+#   3. wpisać go do .env obok tego pliku: LOCAL_STRAPI_API_KEY=...
+#   4. uruchomić powyższe polecenie jeszcze raz.
+#
+# Usunięcie kontenerów razem z lokalną bazą i plikami:
+#   docker compose -f docker-compose.yml -f docker-compose.local.yml down -v
+
+name: elektronik-local
+
+services:
+  frontend:
+    image: elektronik-frontend-local
+    container_name: elektronik-frontend-local
+    restart: "no"
+    # frontend/.env i strapi/.env mogą zawierać dane produkcyjne, więc
+    # lokalnie nie są w ogóle wczytywane.
+    env_file: !reset []
+    environment:
+      STRAPI_API_KEY: ${LOCAL_STRAPI_API_KEY:-}
+      # Webhook w panelu: http://frontend:3001/api/revalidate
+      # z nagłówkiem "Authorization: Bearer local-webhook-secret"
+      STRAPI_WEBHOOK_SECRET: local-webhook-secret
+      NEXT_PUBLIC_BASE_URL: http://localhost:3001
+      # Publiczne API planu, tylko do odczytu
+      TIMETABLE_API_URL: https://plan-api.elektronik.zgora.pl/api
+      HTTP_BASIC_AUTH: local:local
+    networks: !override
+      - elektronik-network
+
+  strapi:
+    image: elektronik-strapi-local
+    container_name: elektronik-strapi-local
+    restart: "no"
+    build:
+      args:
+        HOST_URL: http://localhost:5000
+    env_file: !reset []
+    environment:
+      HOST: 0.0.0.0
+      PORT: "5000"
+      TZ: Europe/Warsaw
+      HOST_NAME: localhost
+      HOST_URL: http://localhost:5000
+      DATABASE_CLIENT: sqlite
+      DATABASE_FILENAME: data/data.db
+      # Jawne wartości, chronią tylko lokalną bazę
+      APP_KEYS: local-key-1,local-key-2
+      API_TOKEN_SALT: local-api-token-salt
+      ADMIN_JWT_SECRET: local-admin-jwt-secret
+      TRANSFER_TOKEN_SALT: local-transfer-token-salt
+      JWT_SECRET: local-jwt-secret
+      # Powiadomienia i maile celowo donikąd nie trafiają
+      DISCORD_WEBHOOK_URL: http://127.0.0.1:9/
+      SMTPHOST: 127.0.0.1
+      EMAIL_DEFAULT_FROM: local@localhost
+      EMAIL_DEFAULT_REPLY_TO: local@localhost
+    # Strapi nie wystartuje bez klucza Firebase. Fałszywy ma poprawny format,
+    # ale nie należy do żadnego projektu, więc żaden push nie wyjdzie.
+    command:
+      - sh
+      - -ec
+      - |
+        mkdir -p data public/uploads src/extensions/documentation
+        node -e '
+          const { privateKey } = require("crypto").generateKeyPairSync("rsa", {
+            modulusLength: 2048,
+            publicKeyEncoding: { type: "spki", format: "pem" },
+            privateKeyEncoding: { type: "pkcs8", format: "pem" },
+          });
+          require("fs").writeFileSync("serviceAccountKey.json", JSON.stringify({
+            type: "service_account",
+            project_id: "elektronik-local",
+            client_email: "local@elektronik-local.invalid",
+            private_key: privateKey,
+          }));
+        '
+        exec npm run start
+    volumes: !override
+      - strapi-data:/opt/app/data
+      - strapi-uploads:/opt/app/public/uploads
+
+volumes:
+  strapi-data:
+  strapi-uploads:
+
+networks:
+  elektronik-network:
+    name: elektronik-local
+    # Strapi odrzuca webhooki na adresy prywatne (10.*, 172.16-31.*, 192.168.*),
+    # czyli też na zwykłe sieci Dockera. 198.18.0.0/15 to zakres do testów.
+    ipam: !override
+      config:
+        - subnet: 198.18.0.0/24
