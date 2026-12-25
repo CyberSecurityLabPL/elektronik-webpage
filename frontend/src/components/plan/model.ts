@@ -87,6 +87,7 @@ export interface LessonEntry {
   rawSubject: string
   /** Group the lesson is for, e.g. `1/2`. */
   group: string | null
+  isReligion: boolean
   refs: LessonRef[]
   /** Hue that tells subjects (or classes) of one timetable apart. */
   hue: number
@@ -200,6 +201,7 @@ export function toPlan(
       subject: SUBJECTS[subject] ?? (capitalize(tidy(subject)) || "Zajęcia"),
       rawSubject: raw,
       group: entry.class.group ?? group,
+      isReligion: /^religia\b/i.test(subject),
       refs,
       hue: hueOf(item.kind === "class" ? subject : entry.class.shortname),
     }
@@ -237,6 +239,67 @@ export function toPlan(
 
 export const lessonsOf = (day: PlanDay) =>
   day.slots.filter((slot) => slot.entries.length > 0)
+
+/* -------------------------- Groups and religion --------------------------- */
+
+/** Lessons of a class that a student doesn't attend are hidden. */
+export interface PlanFilter {
+  /** `1/2`; `null` – lessons of every group. */
+  group: string | null
+  religion: boolean
+}
+
+export const NO_FILTER: PlanFilter = { group: null, religion: true }
+
+export const isFiltered = (filter: PlanFilter) =>
+  filter.group !== null || !filter.religion
+
+/** Only class timetables split into groups or with religion have a choice. */
+export function getFilterOptions(plan: Plan) {
+  if (plan.item.kind !== "class") return { groups: [], hasReligion: false }
+
+  const entries = plan.days.flatMap((day) =>
+    day.slots.flatMap((slot) => slot.entries)
+  )
+  // Religion is for students of several classes, its "group" means nothing.
+  const groups = entries.flatMap((entry) =>
+    entry.group && !entry.isReligion ? entry.group : []
+  )
+  return {
+    groups: [...new Set(groups)].sort(),
+    hasReligion: entries.some((entry) => entry.isReligion),
+  }
+}
+
+export function applyFilter(plan: Plan, filter: PlanFilter): Plan {
+  if (!isFiltered(filter)) return plan
+
+  const { groups } = getFilterOptions(plan)
+  // A group that is gone from the timetable hides nothing.
+  const group = groups.includes(filter.group ?? "") ? filter.group : null
+  const isShown = (entry: LessonEntry) =>
+    entry.isReligion
+      ? filter.religion
+      : !group || !entry.group || entry.group === group
+
+  const days = plan.days.map((day) => ({
+    ...day,
+    slots: day.slots.map((slot) => ({
+      ...slot,
+      entries: slot.entries.filter(isShown),
+    })),
+  }))
+  return { ...plan, days, isEmpty: days.every((day) => !lessonsOf(day).length) }
+}
+
+/** `gr. 1 · bez religii` */
+export const describeFilter = (filter: PlanFilter) =>
+  [
+    filter.group && `gr. ${filter.group.split("/")[0]}`,
+    !filter.religion && "bez religii",
+  ]
+    .filter(Boolean)
+    .join(" · ")
 
 /* ---------------------------------- Time ---------------------------------- */
 

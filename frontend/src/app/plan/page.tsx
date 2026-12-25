@@ -1,5 +1,8 @@
+import { FILTERS_COOKIE, parseFilters } from "@/components/plan/filters"
 import {
+  applyFilter,
   getInitialDay,
+  NO_FILTER,
   getSchoolWeek,
   planTitle,
   toPlan,
@@ -34,10 +37,17 @@ async function resolvePlan(searchParams: Props["searchParams"]) {
     getTimetableList(),
   ])
   const pins = parsePins(cookieStore.get(PINS_COOKIE)?.value)
+  const filters = parseFilters(cookieStore.get(FILTERS_COOKIE)?.value)
   const exists = (id: unknown) => list.some((item) => item.id === id)
   const id = requestedId ?? pins.find(exists)
 
-  return { list, pins, requestedId, current: list.find((i) => i.id === id) }
+  return {
+    list,
+    pins,
+    filters,
+    requestedId,
+    current: list.find((i) => i.id === id),
+  }
 }
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
@@ -54,9 +64,11 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 }
 
 async function loadPage(searchParams: Props["searchParams"]) {
-  const { list, pins, requestedId, current } = await resolvePlan(searchParams)
+  const { list, pins, filters, requestedId, current } =
+    await resolvePlan(searchParams)
   const items = toPlanItems(list)
-  if (!current) return { items, pins, notFound: requestedId !== undefined }
+  if (!current)
+    return { items, pins, filters, notFound: requestedId !== undefined }
 
   const [timetable, validDate, luckyNumber] = await Promise.all([
     getTimetable(current.id),
@@ -67,12 +79,15 @@ async function loadPage(searchParams: Props["searchParams"]) {
   const now = toSchoolTime(timestamp)
   const plan = toPlan(timetable, items, getSchoolWeek(now))
 
+  const filter = filters[current.id] ?? NO_FILTER
+
   return {
     items,
     pins,
+    filters,
     plan,
     timestamp,
-    initialDay: getInitialDay(plan, now),
+    initialDay: getInitialDay(applyFilter(plan, filter), now),
     validFrom: validDate.date,
     // It is drawn every day, an older one is not valid any more.
     luckyNumber:
@@ -91,7 +106,7 @@ export default async function Page({ searchParams }: Props) {
   if (!data) return <PlanUnavailable />
 
   return (
-    <PlanProvider initialPins={data.pins}>
+    <PlanProvider initialPins={data.pins} initialFilters={data.filters}>
       {data.plan ? (
         <PlanPage
           plan={data.plan}

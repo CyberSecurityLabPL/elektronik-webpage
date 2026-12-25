@@ -12,12 +12,16 @@ import {
   type ComponentProps,
   type ReactNode,
 } from "react"
-import { toSchoolTime, type SchoolTime } from "./model"
+import { saveFilters, type PlanFilters } from "./filters"
+import { toSchoolTime, type PlanFilter, type SchoolTime } from "./model"
 import { MAX_PINS, savePins } from "./pins"
 
 interface PlanContextValue {
   pins: string[]
   togglePin: (id: string) => void
+  /** Group and religion chosen for each class. */
+  filters: PlanFilters
+  setFilter: (id: string, filter: PlanFilter) => void
   /** Opens a timetable without leaving the page. */
   openPlan: (id: string) => void
   isPending: boolean
@@ -35,14 +39,17 @@ const planHref = (id: string) => `/plan?id=${id}`
 
 export function PlanProvider({
   initialPins,
+  initialFilters,
   children,
 }: {
   initialPins: string[]
+  initialFilters: PlanFilters
   children: ReactNode
 }) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
   const [pins, setPins] = useState(initialPins)
+  const [filters, setFilters] = useState(initialFilters)
 
   const value = useMemo<PlanContextValue>(
     () => ({
@@ -54,10 +61,16 @@ export function PlanProvider({
         setPins(next)
         savePins(next)
       },
+      filters,
+      setFilter: (id, filter) => {
+        const next = { ...filters, [id]: filter }
+        setFilters(next)
+        saveFilters(next)
+      },
       openPlan: (id) => startTransition(() => router.push(planHref(id))),
       isPending,
     }),
-    [pins, isPending, router]
+    [pins, filters, isPending, router]
   )
 
   return <PlanContext value={value}>{children}</PlanContext>

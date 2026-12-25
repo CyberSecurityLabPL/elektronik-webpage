@@ -7,11 +7,18 @@ import { ChangeThemeButton } from "@/components/ui/themeButton"
 import { cn } from "@/lib/utils"
 import { ChevronsUpDown, Star } from "lucide-react"
 import Link from "next/link"
-import { useState, type ReactNode } from "react"
+import { useMemo, useState, type ReactNode } from "react"
 import DayView, { DayTabs } from "./DayView"
-import { planTitle, type Plan, type PlanItem } from "./model"
+import {
+  applyFilter,
+  NO_FILTER,
+  planTitle,
+  type Plan,
+  type PlanItem,
+} from "./model"
 import NowStatus from "./NowStatus"
 import { PlanLink, usePlanContext, useSchoolTime } from "./PlanContext"
+import PlanFilterButton from "./PlanFilterButton"
 import PlanList from "./PlanList"
 import WeekView from "./WeekView"
 
@@ -31,11 +38,13 @@ export function PlanPage({
   /** Footer */
   children: ReactNode
 }) {
-  const { isPending } = usePlanContext()
+  const { isPending, filters } = usePlanContext()
   const [activeDay, setActiveDay] = useState(initialDay)
   const now = useSchoolTime(timestamp)
 
-  const { item, days, isEmpty } = plan
+  const filter = filters[plan.item.id] ?? NO_FILTER
+  const shownPlan = useMemo(() => applyFilter(plan, filter), [plan, filter])
+  const { item, days, isEmpty } = shownPlan
 
   return (
     <>
@@ -44,6 +53,7 @@ export function PlanPage({
           <HomeLink />
           <PlanPicker item={item} items={items} />
           <PinButton item={item} />
+          <PlanFilterButton plan={plan} />
           <div className="ml-auto flex items-center gap-2">
             <Button
               asChild
@@ -85,7 +95,9 @@ export function PlanPage({
         <h1 className="sr-only">Plan lekcji: {planTitle(item)}</h1>
         {isEmpty ? (
           <p className="px-4 py-24 text-center text-muted-foreground">
-            W tym planie nie ma żadnych lekcji.
+            {plan.isEmpty
+              ? "W tym planie nie ma żadnych lekcji."
+              : "Wybrana grupa nie ma żadnych lekcji."}
           </p>
         ) : (
           <>
@@ -99,7 +111,7 @@ export function PlanPage({
               />
             </div>
             <div className="hidden pt-3 md:block">
-              <WeekView plan={plan} now={now} />
+              <WeekView plan={shownPlan} now={now} />
             </div>
           </>
         )}
