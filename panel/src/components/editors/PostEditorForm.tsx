@@ -18,6 +18,7 @@ import {
 import {
   appendAuthorSignature,
   normalizeArticlePayload,
+  readAuthorSignature,
   resolveInitialSignatureState,
   SEO_DESCRIPTION_MAX,
   SEO_DESCRIPTION_MIN,
@@ -133,6 +134,9 @@ export function PostEditorForm({
   const uid = isArticle ? "api::article.article" : "api::announcement.announcement"
   const baseRoute = isArticle ? "/aktualnosci" : "/ogloszenia"
 
+  const [originalSig] = useState(() =>
+    isArticle ? readAuthorSignature(initial?.content) : null
+  )
   const initialSig = resolveInitialSignatureState({
     isNew: !initial?.documentId,
     isSuperAdmin,
@@ -140,6 +144,7 @@ export function PostEditorForm({
     createdById: initial?.createdBy?.id ?? null,
     currentUserId,
     currentUserName: authorName,
+    keepExisting: true,
   })
 
   const makeInitialState = (): PostFormState => ({
@@ -155,7 +160,7 @@ export function PostEditorForm({
     seoTitle: initial?.seo?.metaTitle ?? "",
     seoDescription: initial?.seo?.metaDescription ?? "",
     sigEnabled:
-      isArticle && (autoSignatureEnabled || isSuperAdmin)
+      isArticle && (autoSignatureEnabled || isSuperAdmin || originalSig)
         ? initialSig.enabled
         : false,
     sigValue: initialSig.value,
@@ -260,10 +265,7 @@ export function PostEditorForm({
       if (isArticle) {
         const badSeo = validateSeo(seoTitle, seoDescription) !== null
         const finalContent = sigEnabled
-          ? appendAuthorSignature(
-              content,
-              isSuperAdmin ? sigValue : authorName
-            )
+          ? appendAuthorSignature(content, sigValue, originalSig)
           : stripAuthorSignature(content)
         const payload = normalizeArticlePayload({
           title,
@@ -290,7 +292,7 @@ export function PostEditorForm({
       }
     },
     [
-      authorName,
+      originalSig,
       content,
       customDate,
       description,

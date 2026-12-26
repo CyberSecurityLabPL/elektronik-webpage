@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest"
 import {
+  appendAuthorSignature,
   appendSubstitutionSignature,
   getDefaultSchoolDate,
   normalizeArticlePayload,
+  readAuthorSignature,
   resolveInitialSignatureState,
   shiftSchoolDate,
   stripSubstitutionSignature,
@@ -124,7 +126,7 @@ describe("daily editor helpers", () => {
       })
     ).toEqual({ enabled: false, value: "Admin Jan" })
 
-    // Existing staff-signed post edited by another staff member -> replaced with new editor
+    // Substitutions: signature follows whoever saved the day last
     expect(
       resolveInitialSignatureState({
         isNew: false,
@@ -171,5 +173,43 @@ describe("daily editor helpers", () => {
         currentUserName: "Marek Kowalski",
       })
     ).toEqual({ enabled: false, value: "Marek Kowalski" })
+  })
+
+  it("keeps the original author when someone else edits a signed article", () => {
+    const signed = 'Treść\n\n<div align="right">Anna Nowak</div>'
+    for (const isSuperAdmin of [false, true]) {
+      expect(
+        resolveInitialSignatureState({
+          isNew: false,
+          isSuperAdmin,
+          existingContent: signed,
+          createdById: 2,
+          currentUserId: 3,
+          currentUserName: "Marek Kowalski",
+          keepExisting: true,
+        })
+      ).toEqual({ enabled: true, value: "Anna Nowak" })
+    }
+    expect(
+      appendAuthorSignature(
+        "Poprawiona treść",
+        "Anna Nowak",
+        readAuthorSignature(signed)
+      )
+    ).toBe('Poprawiona treść\n\n<div align="right">Anna Nowak</div>')
+  })
+
+  it("preserves signature formatting unless the name was changed", () => {
+    const original = readAuthorSignature(
+      'Treść\n\n<div style="text-align: right"><strong>A &amp; B</strong></div>'
+    )
+    expect(original?.text).toBe("A & B")
+    expect(appendAuthorSignature("Nowa", "A & B", original)).toBe(
+      'Nowa\n\n<div style="text-align: right"><strong>A &amp; B</strong></div>'
+    )
+    expect(appendAuthorSignature("Nowa", "Redakcja", original)).toBe(
+      'Nowa\n\n<div align="right">Redakcja</div>'
+    )
+    expect(readAuthorSignature("Bez podpisu")).toBeNull()
   })
 })

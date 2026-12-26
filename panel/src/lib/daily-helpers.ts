@@ -28,22 +28,43 @@ export function shiftSchoolDate(dateStr: string, dir: -1 | 1): string {
 const TRAILING_SIGNATURE_RE =
   /\s*<div\s+(?:align=["']right["']|style=["'][^"']*text-align\s*:\s*right[^"']*["'])[^>]*>((?:(?!<div\b)[\s\S])*?)<\/div>\s*$/i
 
-export function hasAuthorSignature(markdown?: string | null): boolean {
-  if (!markdown) return false
-  return TRAILING_SIGNATURE_RE.test(markdown)
-}
-
 export function stripAuthorSignature(markdown: string): string {
   return markdown.replace(TRAILING_SIGNATURE_RE, "").trimEnd()
 }
 
+export interface AuthorSignature {
+  /** Sam tekst podpisu, do pokazania w formularzu. */
+  text: string
+  /** Oryginalny blok HTML. */
+  block: string
+}
+
+export function readAuthorSignature(
+  markdown?: string | null
+): AuthorSignature | null {
+  const match = markdown?.match(TRAILING_SIGNATURE_RE)
+  if (!match) return null
+  const text = match[1]
+    .replace(/<[^>]*>/g, "")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&")
+    .trim()
+  return { text, block: match[0].trim() }
+}
+
+/** `original` nienaruszony w formularzu wraca do treści bez zmian, razem z formatowaniem. */
 export function appendAuthorSignature(
   body: string,
-  authorName: string
+  authorName: string,
+  original?: AuthorSignature | null
 ): string {
   const cleanBody = stripAuthorSignature(body).trimEnd()
   if (!cleanBody) return ""
   const sig = authorName.trim()
+  if (original && original.text === sig) {
+    return `${cleanBody}\n\n${original.block}`
+  }
   if (!sig) return cleanBody
   const safeSig = sig.replace(/[<>&]/g, (c) =>
     c === "<" ? "&lt;" : c === ">" ? "&gt;" : "&amp;"
@@ -60,8 +81,9 @@ export const appendSubstitutionSignature = appendAuthorSignature
  *
  * Rules:
  * - New entries created by regular staff -> signed automatically with current user's name.
- * - Existing entries already signed in the panel (or created by this non-admin staff member)
- *   -> signed automatically, replacing the prior signature with the current editor's name.
+ * - Existing entries already signed -> stay signed. With `keepExisting` the prior signature
+ *   is preserved (articles); without it the current editor's name replaces it (substitutions).
+ * - Existing unsigned entries created by this non-admin staff member -> signed automatically.
  * - Existing old / imported / API-key / Super Admin entries without a signature -> untouched.
  * - Super Admins can always toggle/override/disable the signature manually.
  */
@@ -72,8 +94,12 @@ export function resolveInitialSignatureState(opts: {
   createdById?: number | null
   currentUserId?: number | null
   currentUserName: string
+  keepExisting?: boolean
 }): { enabled: boolean; value: string } {
-  const existingHasSig = hasAuthorSignature(opts.existingContent)
+  const existing = readAuthorSignature(opts.existingContent)
+  if (opts.keepExisting && existing) {
+    return { enabled: true, value: existing.text }
+  }
   const isOwnStaffPost =
     !opts.isSuperAdmin &&
     opts.createdById != null &&
@@ -82,7 +108,7 @@ export function resolveInitialSignatureState(opts: {
 
   const enabled = opts.isNew
     ? !opts.isSuperAdmin
-    : existingHasSig || isOwnStaffPost
+    : Boolean(existing) || isOwnStaffPost
 
   return {
     enabled,
