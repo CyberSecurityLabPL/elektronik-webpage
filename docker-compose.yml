@@ -42,6 +42,40 @@ services:
       start_interval: 3s
     logging: *logging
 
+  panel:
+    image: elektronik-panel
+    container_name: elektronik-panel
+    build: ./panel
+    init: true
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3002:3002"
+    env_file:
+      - ./panel/.env
+    environment:
+      - NODE_ENV=production
+      - STRAPI_INTERNAL_URL=http://strapi:5000
+      - FRONTEND_INTERNAL_URL=http://frontend:3001
+    volumes:
+      - panel-data:/app/data
+    networks:
+      - elektronik-network
+    depends_on:
+      strapi:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - bun
+        - -e
+        - "const r = await fetch('http://127.0.0.1:3002/panel/api/health'); process.exit(r.ok ? 0 : 1)"
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+      start_interval: 3s
+    logging: *logging
+
   strapi:
     image: elektronik-strapi
     container_name: elektronik-strapi
@@ -78,6 +112,9 @@ services:
       start_period: 60s
       start_interval: 3s
     logging: *logging
+
+volumes:
+  panel-data:
 
 networks:
   elektronik-network:
