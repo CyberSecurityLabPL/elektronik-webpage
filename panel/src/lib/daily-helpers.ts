@@ -1,0 +1,185 @@
+export function getDefaultSchoolDate(now = new Date()): string {
+  const warsawStr = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Europe/Warsaw",
+  }).format(now)
+  const [y, m, d] = warsawStr.split("-").map(Number)
+  const dt = new Date(Date.UTC(y, m - 1, d))
+  const day = dt.getUTCDay()
+  if (day === 6) {
+    dt.setUTCDate(dt.getUTCDate() + 2)
+  } else if (day === 0) {
+    dt.setUTCDate(dt.getUTCDate() + 1)
+  }
+  return dt.toISOString().slice(0, 10)
+}
+
+export function shiftSchoolDate(dateStr: string, dir: -1 | 1): string {
+  const match = dateStr.match(/^(\d{4})-(\d{2})-(\d{2})$/)
+  if (!match) return getDefaultSchoolDate()
+  const dt = new Date(
+    Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+  )
+  do {
+    dt.setUTCDate(dt.getUTCDate() + dir)
+  } while (dt.getUTCDay() === 0 || dt.getUTCDay() === 6)
+  return dt.toISOString().slice(0, 10)
+}
+
+const TRAILING_SIGNATURE_RE =
+  /\s*<div\s+(?:align=["']right["']|style=["'][^"']*text-align\s*:\s*right[^"']*["'])[^>]*>((?:(?!<div\b)[\s\S])*?)<\/div>\s*$/i
+
+export function hasAuthorSignature(markdown?: string | null): boolean {
+  if (!markdown) return false
+  return TRAILING_SIGNATURE_RE.test(markdown)
+}
+
+export function stripAuthorSignature(markdown: string): string {
+  return markdown.replace(TRAILING_SIGNATURE_RE, "").trimEnd()
+}
+
+export function appendAuthorSignature(
+  body: string,
+  authorName: string
+): string {
+  const cleanBody = stripAuthorSignature(body).trimEnd()
+  if (!cleanBody) return ""
+  const sig = authorName.trim()
+  if (!sig) return cleanBody
+  const safeSig = sig.replace(/[<>&]/g, (c) =>
+    c === "<" ? "&lt;" : c === ">" ? "&gt;" : "&amp;"
+  )
+  return `${cleanBody}\n\n<div align="right">${safeSig}</div>`
+}
+
+export const stripSubstitutionSignature = stripAuthorSignature
+export const appendSubstitutionSignature = appendAuthorSignature
+
+/**
+ * Determines whether a post/substitution should carry an automatic trailing author
+ * signature, and what default signature text should be prefilled for Super Admin.
+ *
+ * Rules:
+ * - New entries created by regular staff -> signed automatically with current user's name.
+ * - Existing entries already signed in the panel (or created by this non-admin staff member)
+ *   -> signed automatically, replacing the prior signature with the current editor's name.
+ * - Existing old / imported / API-key / Super Admin entries without a signature -> untouched.
+ * - Super Admins can always toggle/override/disable the signature manually.
+ */
+export function resolveInitialSignatureState(opts: {
+  isNew: boolean
+  isSuperAdmin: boolean
+  existingContent?: string | null
+  createdById?: number | null
+  currentUserId?: number | null
+  currentUserName: string
+}): { enabled: boolean; value: string } {
+  const existingHasSig = hasAuthorSignature(opts.existingContent)
+  const isOwnStaffPost =
+    !opts.isSuperAdmin &&
+    opts.createdById != null &&
+    opts.currentUserId != null &&
+    opts.createdById === opts.currentUserId
+
+  const enabled = opts.isNew
+    ? !opts.isSuperAdmin
+    : existingHasSig || isOwnStaffPost
+
+  return {
+    enabled,
+    value: opts.currentUserName.trim(),
+  }
+}
+
+export interface ArticleFormInput {
+  title: string
+  description: string
+  content: string
+  imageId: number | null
+  customDate: string
+  redirectName: string
+  redirectUrl: string
+  seoTitle: string
+  seoDescription: string
+  existingSeo?: Record<string, unknown> | null
+}
+
+function normalizeExistingSeoExtras(
+  existingSeo?: Record<string, unknown> | null
+): Record<string, unknown> {
+  if (!existingSeo || typeof existingSeo !== "object") return {}
+  const out: Record<string, unknown> = {}
+  for (const [key, val] of Object.entries(existingSeo)) {
+    if (key === "id" || key === "metaTitle" || key === "metaDescription") {
+      continue
+    }
+    if (key === "metaImage" && val && typeof val === "object" && "id" in val) {
+      out.metaImage = (val as { id: unknown }).id
+    } else if (key === "metaSocial" && Array.isArray(val)) {
+      out.metaSocial = val.map((entry) => {
+        if (!entry || typeof entry !== "object") return entry
+        const copy: Record<string, unknown> = {
+          ...(entry as Record<string, unknown>),
+        }
+        delete copy.id
+        if (
+          copy.image &&
+          typeof copy.image === "object" &&
+          "id" in copy.image
+        ) {
+          copy.image = (copy.image as { id: unknown }).id
+        }
+        return copy
+      })
+    } else {
+      out[key] = val
+    }
+  }
+  return out
+}
+
+export function buildSeoPayload(
+  seoTitle: string,
+  seoDescription: string,
+  existingSeo?: Record<string, unknown> | null
+): Record<string, unknown> | null {
+  const title = seoTitle.trim()
+  const desc = seoDescription.trim()
+  if (!title && !desc) return null
+  return {
+    ...normalizeExistingSeoExtras(existingSeo),
+    metaTitle: title,
+    metaDescription: desc,
+  }
+}
+
+export function normalizeArticlePayload(
+  input: ArticleFormInput
+): Record<string, unknown> {
+  const redirectName = input.redirectName.trim()
+  const redirectUrl = input.redirectUrl.trim()
+
+  let customDate: string | null = null
+  if (input.customDate.trim()) {
+    const parsed = new Date(input.customDate)
+    if (!Number.isNaN(parsed.getTime())) {
+      customDate = parsed.toISOString()
+    }
+  }
+
+  return {
+    title: input.title.trim(),
+    description: input.description.trim(),
+    content: input.content,
+    image: input.imageId,
+    customDate,
+    redirect:
+      redirectName || redirectUrl
+        ? { name: redirectName, url: redirectUrl }
+        : null,
+    seo: buildSeoPayload(
+      input.seoTitle,
+      input.seoDescription,
+      input.existingSeo
+    ),
+  }
+}

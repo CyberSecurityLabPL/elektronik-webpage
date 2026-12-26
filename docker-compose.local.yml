@@ -4,7 +4,8 @@
 #   docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build --wait
 #
 # Strona: http://localhost:3001 (plan: login local, hasło local)
-# Panel:  http://localhost:5000/admin
+# Panel:  http://localhost:3002/panel (logowanie kontem Strapi)
+# Strapi: http://localhost:5000/admin
 #
 # Za pierwszym razem trzeba dać frontendowi dostęp do treści:
 #   1. założyć konto w panelu (istnieje tylko w lokalnej bazie),
@@ -34,6 +35,24 @@ services:
       # Publiczne API planu, tylko do odczytu
       TIMETABLE_API_URL: https://plan-api.elektronik.zgora.pl/api
       HTTP_BASIC_AUTH: local:local
+    networks: !override
+      - elektronik-network
+
+  panel:
+    image: elektronik-panel-local
+    container_name: elektronik-panel-local
+    restart: "no"
+    env_file: !reset []
+    environment:
+      STRAPI_INTERNAL_URL: http://strapi:5000
+      FRONTEND_INTERNAL_URL: http://frontend:3001
+      PANEL_PUBLIC_URL: http://localhost:3002
+      PANEL_BASE_PATH: /panel
+      PANEL_SESSION_SECRET: local-panel-session-secret-32-bytes-minimum
+      STRAPI_WEBHOOK_SECRET: local-webhook-secret
+      STRAPI_ADMIN_URL: http://localhost:5000/admin
+    volumes: !override
+      - panel-data:/app/data
     networks: !override
       - elektronik-network
 
@@ -90,6 +109,7 @@ services:
       - strapi-uploads:/opt/app/public/uploads
 
 volumes:
+  panel-data:
   strapi-data:
   strapi-uploads:
 

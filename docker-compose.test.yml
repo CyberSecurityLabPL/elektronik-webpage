@@ -7,8 +7,8 @@
 #   docker compose -f docker-compose.yml -f docker-compose.test.yml up -d --build --wait
 #
 # Dostęp ze swojego komputera przez tunel:
-#   ssh -L 3101:127.0.0.1:3101 -L 5100:127.0.0.1:5100 elektronik
-#   strona: http://localhost:3101   panel: http://localhost:5100/admin
+#   ssh -L 3101:127.0.0.1:3101 -L 3102:127.0.0.1:3102 -L 5100:127.0.0.1:5100 elektronik
+#   strona: http://localhost:3101   panel: http://localhost:3102/panel   strapi: http://localhost:5100/admin
 #
 # Sprzątanie (kopia bazy zawiera konta administratorów):
 #   docker compose -f docker-compose.yml -f docker-compose.test.yml down -v
@@ -25,6 +25,17 @@ services:
       - "127.0.0.1:3101:3001"
     environment:
       NEXT_PUBLIC_BASE_URL: http://localhost:3101
+
+  panel:
+    image: elektronik-panel:test
+    container_name: elektronik-panel-test
+    restart: "no"
+    ports: !override
+      - "127.0.0.1:3102:3002"
+    environment:
+      PANEL_PUBLIC_URL: http://localhost:3102
+      PUBLIC_SITE_URL: http://localhost:3101
+      STRAPI_ADMIN_URL: http://localhost:5100/admin
 
   strapi:
     image: elektronik-strapi:test

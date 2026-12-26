@@ -1,0 +1,35 @@
+@import "tailwindcss";
+@plugin "@tailwindcss/typography";
+
+@theme {
+  --color-brand: #354dfc;
+  --color-brand-hover: #253be0;
+  --color-brand-navy: #032666;
+  --color-brand-soft: #eef1ff;
+}
+
+@layer base {
+  *,
+  ::after,
+  ::before {
+    border-color: var(--color-slate-200, currentcolor);
+  }
+
+  ::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: #f1f4f9;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: #9aa7f8;
+    border-radius: 99px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: #354dfc;
+  }
+}
