@@ -33,3 +33,75 @@
     background: #354dfc;
   }
 }
+
+@layer components {
+  .stagger > * {
+    animation: panel-enter 200ms cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
+    animation-delay: calc(
+      (var(--stagger-from, 0) + var(--stagger-index, 0)) * 28ms
+    );
+  }
+
+  .stagger > :nth-child(2) {
+    --stagger-index: 1;
+  }
+  .stagger > :nth-child(3) {
+    --stagger-index: 2;
+  }
+  .stagger > :nth-child(4) {
+    --stagger-index: 3;
+  }
+  .stagger > :nth-child(5) {
+    --stagger-index: 4;
+  }
+  .stagger > :nth-child(6) {
+    --stagger-index: 5;
+  }
+  .stagger > :nth-child(7) {
+    --stagger-index: 6;
+  }
+  .stagger > :nth-child(8) {
+    --stagger-index: 7;
+  }
+  .stagger > :nth-child(n + 9) {
+    --stagger-index: 8;
+  }
+
+  /* Zamazany tekst: pasek w środku każdego wiersza, także po zawinięciu. */
+  .ghost-text {
+    color: transparent;
+    border-radius: 4px;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+    background: linear-gradient(
+      transparent 20%,
+      color-mix(in srgb, var(--color-slate-200) 80%, transparent) 20% 80%,
+      transparent 80%
+    );
+  }
+
+  /* Przy szybkiej odpowiedzi szkielet nie zdąży mignąć. */
+  .skeleton-late {
+    animation: panel-fade 120ms ease-out 120ms backwards;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .stagger > *,
+    .skeleton-late {
+      animation: none;
+    }
+  }
+}
+
+@keyframes panel-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes panel-fade {
+  from {
+    opacity: 0;
+  }
+}

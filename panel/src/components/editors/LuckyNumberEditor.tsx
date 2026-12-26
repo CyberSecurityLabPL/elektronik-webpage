@@ -1,16 +1,18 @@
 "use client"
 
+import { DirtyBadge, PAGE_INTRO, PageHeader } from "@/components/PageHeader"
 import {
   AlertBanner,
-  Badge,
   Button,
   Card,
   Input,
   Label,
 } from "@/components/ui/primitives"
+import { useStagger } from "@/components/ui/Stagger"
 import { useUnsavedChangesGuard } from "@/components/UnsavedChangesProvider"
 import { panelFetch } from "@/lib/panel-client"
 import type { CrudPerms } from "@/lib/permissions"
+import { cn } from "@/lib/utils"
 import { RotateCcw, Save, Sparkles } from "lucide-react"
 import { useCallback, useState } from "react"
 
@@ -21,6 +23,7 @@ export function LuckyNumberEditor({
   initialValue: number | null
   perms: CrudPerms
 }) {
+  const stagger = useStagger()
   const [savedVal, setSavedVal] = useState(
     initialValue !== null ? String(initialValue) : ""
   )
@@ -78,28 +81,14 @@ export function LuckyNumberEditor({
 
   return (
     <div className="space-y-5">
-      <div>
-        <div className="flex items-center gap-2">
-          <h1 className="text-2xl font-bold text-slate-900">
-            Szczęśliwy numerek
-          </h1>
-          <span
-            className={
-              isDirty ? "inline-flex" : "pointer-events-none invisible inline-flex"
-            }
-            aria-hidden={!isDirty}
-          >
-            <Badge variant="warning">Niezapisane zmiany</Badge>
-          </span>
-        </div>
-        <p className="text-sm text-slate-500">
-          Dzisiejszy numer zwolniony z odpowiedzi ustnych.
-        </p>
-      </div>
+      <PageHeader
+        {...PAGE_INTRO.numerek}
+        badges={<DirtyBadge show={isDirty} />}
+      />
 
       {msg && <AlertBanner variant={msg.type}>{msg.text}</AlertBanner>}
 
-      <Card className="max-w-md space-y-4 p-6">
+      <Card className={cn(stagger, "max-w-md space-y-4 p-6")}>
         <div className="flex items-center gap-3">
           <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
             <Sparkles className="h-6 w-6" />

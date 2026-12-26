@@ -1,5 +1,7 @@
 "use client"
 
+import { OwnPostsNotice, PAGE_INTRO, PageHeader } from "@/components/PageHeader"
+import { CountBadgeBone, PostListSkeleton } from "@/components/skeletons"
 import {
   AlertBanner,
   Badge,
@@ -7,6 +9,7 @@ import {
   Card,
   Input,
 } from "@/components/ui/primitives"
+import { Stagger } from "@/components/ui/Stagger"
 import {
   formatPolishDate,
   formatUpdatedBy,
@@ -83,6 +86,8 @@ export function PostListView({
     ""
   )
   const [loading, setLoading] = useState(true)
+  /** Który widok listy jest na ekranie; zmiana odtwarza animację wejścia. */
+  const [listKey, setListKey] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const loadSeqRef = useRef(0)
@@ -106,6 +111,7 @@ export function PostListView({
       setRows(res.results ?? [])
       setPageCount(res.pagination?.pageCount ?? 1)
       setTotal(res.pagination?.total ?? 0)
+      setListKey(`${page}|${pageSize}|${statusFilter}`)
       // Po usunięciu ostatniego wpisu na stronie wróć do ostatniej istniejącej.
       if (page > 1 && !res.results?.length) {
         setPage(Math.max(1, res.pagination?.pageCount ?? 1))
@@ -140,41 +146,37 @@ export function PostListView({
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-bold text-slate-900">
-              {isArticle ? "Aktualności" : "Ogłoszenia"}
-            </h1>
-            <Badge variant="info">{total}</Badge>
+      <PageHeader
+        {...PAGE_INTRO[isArticle ? "aktualnosci" : "ogloszenia"]}
+        badges={
+          <>
+            {listKey === null ? (
+              <CountBadgeBone />
+            ) : (
+              <Badge variant="info">{total}</Badge>
+            )}
             {!isArticle && (
               <Badge variant="default">
                 Widoczne w aplikacji / dla Samorządu
               </Badge>
             )}
-          </div>
-          <p className="mt-0.5 text-sm text-slate-500">
-            {isArticle
-              ? "Wpisy i komunikaty wyświetlane na stronie głównej oraz w dziale Aktualności."
-              : "Ogłoszenia Samorządu Uczniowskiego widoczne w aplikacji mobilnej."}
-          </p>
-        </div>
-
-        {perms.create && (
-          <Link
-            href={`${baseRoute}/nowy`}
-            className="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-sm font-medium text-white shadow-xs transition hover:bg-brand-hover"
-          >
-            <Plus className="h-4 w-4" />
-            {isArticle ? "Nowa aktualność" : "Nowe ogłoszenie"}
-          </Link>
-        )}
-      </div>
+          </>
+        }
+        actions={
+          perms.create && (
+            <Link
+              href={`${baseRoute}/nowy`}
+              className="inline-flex h-10 items-center gap-2 rounded-lg bg-brand px-4 text-sm font-medium text-white shadow-xs transition hover:bg-brand-hover"
+            >
+              <Plus className="h-4 w-4" />
+              {isArticle ? "Nowa aktualność" : "Nowe ogłoszenie"}
+            </Link>
+          )
+        }
+      />
 
       {perms.isCreatorOnly && (
-        <AlertBanner variant="info">
-          Twoja rola pozwala zarządzać wyłącznie własnymi wpisami (szkicami).
-        </AlertBanner>
+        <OwnPostsNotice where="lista" />
       )}
 
       {/* Search, status filter, and page size */}
@@ -237,16 +239,18 @@ export function PostListView({
 
       {error && <AlertBanner variant="error">{error}</AlertBanner>}
 
-      {loading ? (
-        <Card className="p-10 text-center text-sm text-slate-500">
-          Ładowanie wpisów...
-        </Card>
+      {loading && rows.length === 0 ? (
+        <PostListSkeleton canDelete={perms.delete} />
       ) : rows.length === 0 ? (
         <Card className="p-10 text-center text-sm text-slate-500">
           Brak wpisów spełniających kryteria.
         </Card>
       ) : (
-        <div className="space-y-3">
+        <Stagger
+          key={listKey}
+          aria-busy={loading}
+          className={`space-y-3 transition-opacity ${loading ? "opacity-60" : ""}`}
+        >
           {rows.map((row) => {
             const thumb =
               row.image?.formats?.small?.url ||
@@ -332,7 +336,7 @@ export function PostListView({
               </Card>
             )
           })}
-        </div>
+        </Stagger>
       )}
 
       {/* Numbered pagination */}

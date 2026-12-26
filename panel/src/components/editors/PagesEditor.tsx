@@ -1,6 +1,8 @@
 "use client"
 
 import { MarkdownEditor } from "@/components/MarkdownEditor"
+import { PAGE_INTRO, PageHeader } from "@/components/PageHeader"
+import { PageCountBones, PagesGridSkeleton } from "@/components/skeletons"
 import {
   AlertBanner,
   Badge,
@@ -11,6 +13,7 @@ import {
   Modal,
   Textarea,
 } from "@/components/ui/primitives"
+import { Stagger } from "@/components/ui/Stagger"
 import {
   useConfirmNavigation,
   useUnsavedChangesGuard,
@@ -193,7 +196,6 @@ export function PagesEditor({
   )
 
   const load = useCallback(async () => {
-    setLoading(true)
     setError(null)
     try {
       const res = await panelFetch<{ results: CmsPageRow[] }>(
@@ -1069,28 +1071,29 @@ export function PagesEditor({
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-bold text-slate-900">Podstrony</h1>
-            <Badge variant="info">{rows.length}</Badge>
-            <Badge variant="success">Opublikowane: {publishedCount}</Badge>
-            {draftCount > 0 && (
-              <Badge variant="warning">Szkice: {draftCount}</Badge>
-            )}
-          </div>
-          <p className="mt-0.5 text-sm text-slate-500">
-            Statyczne podstrony informacyjne dostępne pod adresem{" "}
-            <code>/&lt;slug&gt;</code>. Możesz je podejrzeć przed edycją lub
-            otworzyć w pełnym edytorze.
-          </p>
-        </div>
-        {perms.create && (
-          <Button variant="primary" onClick={openCreate}>
-            <Plus className="h-4 w-4" /> Nowa podstrona
-          </Button>
-        )}
-      </div>
+      <PageHeader
+        {...PAGE_INTRO.podstrony}
+        badges={
+          loading ? (
+            <PageCountBones />
+          ) : (
+            <>
+              <Badge variant="info">{rows.length}</Badge>
+              <Badge variant="success">Opublikowane: {publishedCount}</Badge>
+              {draftCount > 0 && (
+                <Badge variant="warning">Szkice: {draftCount}</Badge>
+              )}
+            </>
+          )
+        }
+        actions={
+          perms.create && (
+            <Button variant="primary" onClick={openCreate}>
+              <Plus className="h-4 w-4" /> Nowa podstrona
+            </Button>
+          )
+        }
+      />
 
       <Card className="p-4">
         <div className="flex flex-wrap items-center gap-3">
@@ -1132,15 +1135,13 @@ export function PagesEditor({
       {notice && <AlertBanner variant="success">{notice}</AlertBanner>}
 
       {loading ? (
-        <Card className="p-10 text-center text-sm text-slate-500">
-          Ładowanie podstron...
-        </Card>
+        <PagesGridSkeleton canUpdate={perms.update} canDelete={perms.delete} />
       ) : filtered.length === 0 ? (
         <Card className="p-10 text-center text-sm text-slate-500">
           Brak podstron spełniających kryteria.
         </Card>
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <Stagger className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {filtered.map((r) => {
             const badge = getPublishBadgeInfo(r, "f")
             const editor = formatUpdatedBy(r)
@@ -1260,7 +1261,7 @@ export function PagesEditor({
               </Card>
             )
           })}
-        </div>
+        </Stagger>
       )}
 
       {previewModal}

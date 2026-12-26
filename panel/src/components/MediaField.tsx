@@ -1,5 +1,7 @@
 "use client"
 
+import { MediaLibrarySkeleton } from "@/components/skeletons"
+import { Stagger } from "@/components/ui/Stagger"
 import { PANEL_API_BASE, panelAssetUrl, panelFetch } from "@/lib/panel-client"
 import type { StrapiMediaFile } from "@/lib/strapi-admin"
 import {
@@ -232,16 +234,17 @@ export function MediaField({
 
           {error && <p className="text-xs text-red-600">{error}</p>}
 
-          {loadingLib ? (
-            <p className="py-8 text-center text-sm text-slate-500">
-              Ładowanie biblioteki...
-            </p>
+          {loadingLib && library.length === 0 ? (
+            <MediaLibrarySkeleton />
           ) : library.length === 0 ? (
             <p className="py-8 text-center text-sm text-slate-500">
               Nie znaleziono plików.
             </p>
           ) : (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+            <Stagger
+              aria-busy={loadingLib}
+              className={`grid grid-cols-2 gap-3 transition-opacity sm:grid-cols-3 md:grid-cols-4 ${loadingLib ? "opacity-60" : ""}`}
+            >
               {library.map((file) => (
                 <button
                   key={file.id}
@@ -281,7 +284,7 @@ export function MediaField({
                   </div>
                 </button>
               ))}
-            </div>
+            </Stagger>
           )}
         </div>
       </Modal>

@@ -1,5 +1,7 @@
 "use client"
 
+import { PAGE_INTRO, PageHeader } from "@/components/PageHeader"
+import { CountBadgeBone, GalleryGridSkeleton } from "@/components/skeletons"
 import {
   AlertBanner,
   Badge,
@@ -7,6 +9,7 @@ import {
   Card,
   Input,
 } from "@/components/ui/primitives"
+import { Stagger } from "@/components/ui/Stagger"
 import { PANEL_API_BASE, panelAssetUrl, panelFetch } from "@/lib/panel-client"
 import type { MediaPerms } from "@/lib/permissions"
 import type { StrapiMediaFile } from "@/lib/strapi-admin"
@@ -48,7 +51,6 @@ export function GalleryManager({ mediaPerms }: { mediaPerms: MediaPerms }) {
   const inputRef = useRef<HTMLInputElement>(null)
 
   const load = useCallback(async () => {
-    setLoading(true)
     setError(null)
     try {
       const res = await panelFetch<{ results: StrapiMediaFile[] }>(
@@ -192,30 +194,28 @@ export function GalleryManager({ mediaPerms }: { mediaPerms: MediaPerms }) {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold text-slate-900">Galeria</h1>
+      <PageHeader
+        {...PAGE_INTRO.galeria}
+        badges={
+          loading ? (
+            <CountBadgeBone />
+          ) : (
             <Badge variant="info">{files.length} zdjęć</Badge>
-          </div>
-          <p className="text-sm text-slate-500">
-            Zdjęcia z folderu{" "}
-            <code className="rounded bg-slate-100 px-1">gallery</code>{" "}
-            wyświetlane na stronie <code>/galeria</code>. Kliknij zdjęcie, aby
-            otworzyć pełny podgląd.
-          </p>
-        </div>
-        {mediaPerms.create && (
-          <Button
-            variant="primary"
-            disabled={uploading}
-            onClick={() => inputRef.current?.click()}
-          >
-            <Upload className="h-4 w-4" />
-            {uploading ? "Wgrywanie..." : "Dodaj zdjęcia"}
-          </Button>
-        )}
-      </div>
+          )
+        }
+        actions={
+          mediaPerms.create && (
+            <Button
+              variant="primary"
+              disabled={uploading}
+              onClick={() => inputRef.current?.click()}
+            >
+              <Upload className="h-4 w-4" />
+              {uploading ? "Wgrywanie..." : "Dodaj zdjęcia"}
+            </Button>
+          )
+        }
+      />
 
       <input
         ref={inputRef}
@@ -295,7 +295,7 @@ export function GalleryManager({ mediaPerms }: { mediaPerms: MediaPerms }) {
       {notice && <AlertBanner variant="success">{notice}</AlertBanner>}
 
       {loading ? (
-        <p className="py-12 text-center text-sm text-slate-500">Ładowanie...</p>
+        <GalleryGridSkeleton canDelete={mediaPerms.update} />
       ) : filtered.length === 0 ? (
         <Card className="p-10 text-center text-sm text-slate-500">
           {files.length === 0
@@ -303,7 +303,7 @@ export function GalleryManager({ mediaPerms }: { mediaPerms: MediaPerms }) {
             : "Brak zdjęć pasujących do wyszukiwania."}
         </Card>
       ) : (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        <Stagger className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {filtered.map((file) => (
             <div
               key={file.id}
@@ -366,7 +366,7 @@ export function GalleryManager({ mediaPerms }: { mediaPerms: MediaPerms }) {
               </div>
             </div>
           ))}
-        </div>
+        </Stagger>
       )}
 
       {/* Full-size Lightbox Modal */}

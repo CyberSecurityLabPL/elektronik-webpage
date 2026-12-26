@@ -1,5 +1,7 @@
 "use client"
 
+import { PAGE_INTRO, PageHeader } from "@/components/PageHeader"
+import { BellsGridSkeleton } from "@/components/skeletons"
 import {
   AlertBanner,
   Badge,
@@ -9,6 +11,7 @@ import {
   Label,
   Modal,
 } from "@/components/ui/primitives"
+import { Stagger } from "@/components/ui/Stagger"
 import { fromStrapiTime, toStrapiTime } from "@/lib/formatters"
 import {
   formatPolishDate,
@@ -117,7 +120,6 @@ export function BellsEditor({ perms }: { perms: CrudPerms }) {
   const [saving, setSaving] = useState(false)
 
   const load = useCallback(async () => {
-    setLoading(true)
     setError(null)
     try {
       const res = await panelFetch<{ results: BellDoc[] }>(
@@ -343,31 +345,32 @@ export function BellsEditor({ perms }: { perms: CrudPerms }) {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Dzwonki</h1>
-          <p className="text-sm text-slate-500">
-            Rozkłady godzin lekcyjnych (np. podstawowe 45 min, skrócone 30 min).
-          </p>
-        </div>
-        {perms.create && (
-          <Button variant="primary" onClick={openCreate}>
-            <Plus className="h-4 w-4" /> Nowy rozkład dzwonków
-          </Button>
-        )}
-      </div>
+      <PageHeader
+        {...PAGE_INTRO.dzwonki}
+        actions={
+          perms.create && (
+            <Button variant="primary" onClick={openCreate}>
+              <Plus className="h-4 w-4" /> Nowy rozkład dzwonków
+            </Button>
+          )
+        }
+      />
 
       {error && !modalOpen && <AlertBanner variant="error">{error}</AlertBanner>}
       {notice && <AlertBanner variant="success">{notice}</AlertBanner>}
 
       {loading ? (
-        <p className="py-12 text-center text-sm text-slate-500">Ładowanie...</p>
+        <BellsGridSkeleton
+          actions={
+            [perms.create, perms.update, perms.delete].filter(Boolean).length
+          }
+        />
       ) : bells.length === 0 ? (
         <Card className="p-8 text-center text-sm text-slate-500">
           Brak zapisanych rozkładów dzwonków.
         </Card>
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <Stagger className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {bells.map((b) => {
             const badge = getPublishBadgeInfo(b)
             const editor = formatUpdatedBy(b)
@@ -460,7 +463,7 @@ export function BellsEditor({ perms }: { perms: CrudPerms }) {
               </Card>
             )
           })}
-        </div>
+        </Stagger>
       )}
 
       <Modal

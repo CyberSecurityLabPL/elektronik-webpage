@@ -111,6 +111,16 @@ export function getModelPerms(map: PermissionMap, uid: string): CrudPerms {
   return map.models[uid] ?? EMPTY_CRUD
 }
 
+/** Rola, która wszędzie widzi tylko to, co sama utworzyła. */
+export function isOwnPostsOnly(map: PermissionMap): boolean {
+  const models = Object.values(map.models)
+  return (
+    !map.isSuperAdmin &&
+    models.length > 0 &&
+    models.every((m) => m.isCreatorOnly)
+  )
+}
+
 export function canSeeModel(map: PermissionMap, uid: string): boolean {
   const p = getModelPerms(map, uid)
   return p.read || p.create

@@ -1,6 +1,8 @@
+import { PanelAccessProvider } from "@/components/PanelAccess"
 import { PanelShell } from "@/components/PanelShell"
 import { getPublicSiteUrl, getStrapiAdminUrl } from "@/lib/config"
 import { requireDashboardContext } from "@/lib/dashboard-context"
+import { analyzeContentTypeSchema } from "@/lib/dynamic-schema"
 import type { ReactNode } from "react"
 
 export default async function DashboardLayout({
@@ -9,6 +11,14 @@ export default async function DashboardLayout({
   children: ReactNode
 }) {
   const ctx = await requireDashboardContext()
+  const collectionUids = new Set(
+    ctx.sidebarGroups
+      .find((g) => g.id === "pozostale")
+      ?.items.map((item) => item.key)
+  )
+  const collections = ctx.contentTypes
+    .filter((ct) => collectionUids.has(ct.uid))
+    .map(analyzeContentTypeSchema)
 
   return (
     <PanelShell
@@ -19,7 +29,9 @@ export default async function DashboardLayout({
       publicSiteUrl={getPublicSiteUrl()}
       strapiAdminUrl={getStrapiAdminUrl()}
     >
-      {children}
+      <PanelAccessProvider perms={ctx.perms} collections={collections}>
+        {children}
+      </PanelAccessProvider>
     </PanelShell>
   )
 }

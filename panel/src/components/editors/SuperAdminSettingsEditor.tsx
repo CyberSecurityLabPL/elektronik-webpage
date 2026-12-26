@@ -1,5 +1,7 @@
 "use client"
 
+import { DirtyBadge, PAGE_INTRO, PageHeader } from "@/components/PageHeader"
+import { SessionListSkeleton } from "@/components/skeletons"
 import {
   AlertBanner,
   Badge,
@@ -8,6 +10,7 @@ import {
   Input,
   Label,
 } from "@/components/ui/primitives"
+import { Stagger } from "@/components/ui/Stagger"
 import {
   useConfirmNavigation,
   useUnsavedChangesGuard,
@@ -455,46 +458,34 @@ export function SuperAdminSettingsEditor({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-bold text-slate-900">
-              Ustawienia Super Admina
-            </h1>
+      <PageHeader
+        {...PAGE_INTRO.ustawienia}
+        badges={
+          <>
             <Badge variant="info">Tylko Super Admin</Badge>
-            <span
-              className={
-                isDirty ? "inline-flex" : "pointer-events-none invisible inline-flex"
-              }
-              aria-hidden={!isDirty}
+            <DirtyBadge show={isDirty} />
+          </>
+        }
+        actions={
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              disabled={saving || !isDirty}
+              onClick={handleReset}
             >
-              <Badge variant="warning">Niezapisane zmiany</Badge>
-            </span>
+              <RotateCcw className="h-4 w-4" /> Cofnij zmiany
+            </Button>
+            <Button
+              variant="primary"
+              disabled={saving || !isDirty}
+              onClick={() => void handleSave()}
+            >
+              <Save className="h-4 w-4" />
+              {saving ? "Zapisywanie..." : "Zapisz ustawienia"}
+            </Button>
           </div>
-          <p className="mt-0.5 text-sm text-slate-500">
-            Centralne narzędzia administracyjne oraz konfiguracja działania
-            Panelu Pracownika.
-          </p>
-        </div>
-
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
-          <Button
-            variant="outline"
-            disabled={saving || !isDirty}
-            onClick={handleReset}
-          >
-            <RotateCcw className="h-4 w-4" /> Cofnij zmiany
-          </Button>
-          <Button
-            variant="primary"
-            disabled={saving || !isDirty}
-            onClick={() => void handleSave()}
-          >
-            <Save className="h-4 w-4" />
-            {saving ? "Zapisywanie..." : "Zapisz ustawienia"}
-          </Button>
-        </div>
-      </div>
+        }
+      />
 
       {msg && <AlertBanner variant={msg.type}>{msg.text}</AlertBanner>}
 
@@ -927,16 +918,14 @@ export function SuperAdminSettingsEditor({
           <AlertBanner variant={sessionMsg.type}>{sessionMsg.text}</AlertBanner>
         )}
 
-        {loadingSessions ? (
-          <p className="py-4 text-center text-xs text-slate-500">
-            Ładowanie aktywnych sesji...
-          </p>
+        {loadingSessions && sessions.length === 0 ? (
+          <SessionListSkeleton />
         ) : sessions.length === 0 ? (
           <p className="py-4 text-center text-xs text-slate-500">
             Brak zarejestrowanych aktywnych sesji.
           </p>
         ) : (
-          <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
+          <Stagger className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
             {sessions.map((row) => {
               const isCurrent = row.deviceId === currentDeviceId
               return (
@@ -1002,7 +991,7 @@ export function SuperAdminSettingsEditor({
                 </div>
               )
             })}
-          </div>
+          </Stagger>
         )}
 
         {adminUsers.length > 0 && (

@@ -1,6 +1,8 @@
 "use client"
 
 import { MarkdownEditor } from "@/components/MarkdownEditor"
+import { PAGE_INTRO } from "@/components/PageHeader"
+import { RecentDatesSkeleton, SubstitutionBodySkeleton } from "@/components/skeletons"
 import {
   AlertBanner,
   Badge,
@@ -9,6 +11,7 @@ import {
   Input,
   Label,
 } from "@/components/ui/primitives"
+import { Stagger } from "@/components/ui/Stagger"
 import {
   useConfirmNavigation,
   useUnsavedChangesGuard,
@@ -71,7 +74,9 @@ export function SubstitutionsEditor({
 }) {
   const { confirmNavigation } = useConfirmNavigation()
   const [selectedDate, setSelectedDate] = useState(() => getDefaultSchoolDate())
-  const [recentDates, setRecentDates] = useState<SubstitutionRow[]>([])
+  const [recentDates, setRecentDates] = useState<SubstitutionRow[] | null>(
+    null
+  )
   const [currentDoc, setCurrentDoc] = useState<SubstitutionRow | null>(null)
   const [content, setContent] = useState(DEFAULT_SUBSTITUTION_BODY)
   const [sigEnabled, setSigEnabled] = useState(
@@ -170,7 +175,7 @@ export function SubstitutionsEditor({
   )
 
   useEffect(() => {
-    void loadRecent()
+    loadRecent().catch(() => setRecentDates([]))
   }, [loadRecent])
 
   useEffect(() => {
@@ -371,7 +376,9 @@ export function SubstitutionsEditor({
       <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold text-slate-900">Zastępstwa</h1>
+            <h1 className="text-2xl font-bold text-slate-900">
+              {PAGE_INTRO.zastepstwa.title}
+            </h1>
             <span
               className={
                 isDirty ? "inline-flex" : "pointer-events-none invisible inline-flex"
@@ -382,7 +389,7 @@ export function SubstitutionsEditor({
             </span>
           </div>
           <p className="text-sm text-slate-500">
-            Wybierz dzień i wpisz zastępstwa. Zapis publikuje od razu na stronie.
+            {PAGE_INTRO.zastepstwa.description}
           </p>
           <p className="mt-0.5 h-4 truncate text-xs text-slate-400">
             {(lastEditor || currentDoc?.updatedAt) &&
@@ -397,7 +404,8 @@ export function SubstitutionsEditor({
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
-          {canSave && (
+          {/* W trakcie ładowania przyciski zostają (nieaktywne), żeby układ nie skakał. */}
+          {(canSave || (loading && (perms.create || perms.update))) && (
             <>
               <Button
                 variant="ghost"
@@ -496,40 +504,42 @@ export function SubstitutionsEditor({
             <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
               Ostatnie dni z wpisem
             </p>
-            <div className="max-h-72 space-y-1 overflow-y-auto">
-              {recentDates.map((r) => (
-                <button
-                  key={r.documentId}
-                  type="button"
-                  onClick={() => switchDate(r.date)}
-                  className={`flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-sm ${
-                    r.date === selectedDate
-                      ? "bg-brand-soft font-semibold text-brand"
-                      : "text-slate-700 hover:bg-slate-100"
-                  }`}
-                >
-                  <span className="flex items-center gap-1.5">
-                    <CalendarClock className="h-3.5 w-3.5" />
-                    {r.date}
-                  </span>
-                  <Badge
-                    variant={r.substitutions?.trim() ? "success" : "default"}
+            {recentDates === null ? (
+              <RecentDatesSkeleton />
+            ) : (
+              <Stagger className="max-h-72 space-y-1 overflow-y-auto">
+                {recentDates.map((r) => (
+                  <button
+                    key={r.documentId}
+                    type="button"
+                    onClick={() => switchDate(r.date)}
+                    className={`flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-sm ${
+                      r.date === selectedDate
+                        ? "bg-brand-soft font-semibold text-brand"
+                        : "text-slate-700 hover:bg-slate-100"
+                    }`}
                   >
-                    {r.substitutions?.trim() ? "OK" : "Puste"}
-                  </Badge>
-                </button>
-              ))}
-            </div>
+                    <span className="flex items-center gap-1.5">
+                      <CalendarClock className="h-3.5 w-3.5" />
+                      {r.date}
+                    </span>
+                    <Badge
+                      variant={r.substitutions?.trim() ? "success" : "default"}
+                    >
+                      {r.substitutions?.trim() ? "OK" : "Puste"}
+                    </Badge>
+                  </button>
+                ))}
+              </Stagger>
+            )}
           </div>
         </Card>
 
         <Card className="space-y-4 p-5 lg:col-span-3">
           {loading ? (
-            <p className="py-12 text-center text-sm text-slate-500">
-              Ładowanie dnia {selectedDate}...
-            </p>
+            <SubstitutionBodySkeleton isSuperAdmin={isSuperAdmin} />
           ) : (
-            <>
+            <Stagger key={selectedDate} className="space-y-4">
               <MarkdownEditor
                 key={selectedDate}
                 label={`Treść zastępstw na ${selectedDate}`}
@@ -560,7 +570,7 @@ export function SubstitutionsEditor({
                   )}
                 </div>
               )}
-            </>
+            </Stagger>
           )}
         </Card>
       </div>

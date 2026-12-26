@@ -1,5 +1,6 @@
 "use client"
 
+import { DirtyBadge, PAGE_INTRO, PageHeader } from "@/components/PageHeader"
 import {
   AlertBanner,
   Badge,
@@ -8,10 +9,12 @@ import {
   Input,
   Label,
 } from "@/components/ui/primitives"
+import { useStagger } from "@/components/ui/Stagger"
 import { useUnsavedChangesGuard } from "@/components/UnsavedChangesProvider"
 import { panelFetch } from "@/lib/panel-client"
 import type { AlertTemplate } from "@/lib/panel-settings-shared"
 import type { CrudPerms } from "@/lib/permissions"
+import { cn } from "@/lib/utils"
 import {
   AlertTriangle,
   Power,
@@ -39,6 +42,7 @@ export function HotAlertEditor({
   perms: CrudPerms
   templates?: AlertTemplate[]
 }) {
+  const stagger = useStagger()
   const [savedState, setSavedState] = useState<AlertSnapshot>({
     text: initialAlert,
     active: initialPublished,
@@ -193,29 +197,15 @@ export function HotAlertEditor({
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold text-slate-900">
-              Komunikat globalny
-            </h1>
-            <span
-              className={
-                isDirty ? "inline-flex" : "pointer-events-none invisible inline-flex"
-              }
-              aria-hidden={!isDirty}
-            >
-              <Badge variant="warning">Niezapisane zmiany</Badge>
-            </span>
-          </div>
-          <p className="text-sm text-slate-500">
-            Pasek informacyjny wyświetlany na samej górze wszystkich podstron.
-          </p>
-        </div>
-        <Badge variant={active ? "warning" : "default"}>
-          {active ? "Aktywny na stronie" : "Wyłączony"}
-        </Badge>
-      </div>
+      <PageHeader
+        {...PAGE_INTRO.komunikat}
+        badges={<DirtyBadge show={isDirty} />}
+        actions={
+          <Badge variant={active ? "warning" : "default"}>
+            {active ? "Aktywny na stronie" : "Wyłączony"}
+          </Badge>
+        }
+      />
 
       {msg && (
         <AlertBanner variant={msg.type}>
@@ -235,7 +225,7 @@ export function HotAlertEditor({
         </AlertBanner>
       )}
 
-      <Card className="space-y-5 p-6">
+      <Card className={cn(stagger, "space-y-5 p-6")}>
         <div className="space-y-1.5">
           <Label htmlFor="hot-alert-input">Treść paska komunikatu</Label>
           <Input

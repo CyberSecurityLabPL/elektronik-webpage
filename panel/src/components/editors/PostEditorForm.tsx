@@ -11,6 +11,7 @@ import {
   Label,
   Textarea,
 } from "@/components/ui/primitives"
+import { useStagger } from "@/components/ui/Stagger"
 import {
   useConfirmNavigation,
   useUnsavedChangesGuard,
@@ -36,6 +37,7 @@ import {
   type StrapiEditorRef,
 } from "@/lib/panel-client"
 import type { CrudPerms } from "@/lib/permissions"
+import { cn } from "@/lib/utils"
 import {
   ArrowLeft,
   Check,
@@ -128,6 +130,7 @@ export function PostEditorForm({
   autoSaveEnabled?: boolean
   autoSaveIntervalMs?: number
 }) {
+  const stagger = useStagger()
   const router = useRouter()
   const { confirmNavigation } = useConfirmNavigation()
   const isArticle = kind === "article"
@@ -834,7 +837,7 @@ export function PostEditorForm({
         </AlertBanner>
       )}
 
-      <Card className="space-y-5 p-5 sm:p-6">
+      <Card className={cn(stagger, "space-y-5 p-5 sm:p-6")}>
         <div className="space-y-1.5">
           <Label htmlFor="post-title">Tytuł *</Label>
           <Input

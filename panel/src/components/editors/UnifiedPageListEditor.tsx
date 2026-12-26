@@ -1,5 +1,7 @@
 "use client"
 
+import { PageHeader, UNIFIED_LIST_HINT } from "@/components/PageHeader"
+import { UnifiedListPageSkeleton } from "@/components/skeletons"
 import {
   AlertBanner,
   Badge,
@@ -10,6 +12,7 @@ import {
   Modal,
   Textarea,
 } from "@/components/ui/primitives"
+import { Stagger } from "@/components/ui/Stagger"
 import { getPublishStatus, panelFetch } from "@/lib/panel-client"
 import type { UnifiedFlatSectionConfig } from "@/lib/sections"
 import type {
@@ -307,27 +310,24 @@ export function UnifiedPageListEditor({
   }
 
   if (loading && !state) {
-    return <p className="py-12 text-center text-sm text-slate-500">Ładowanie...</p>
+    return <UnifiedListPageSkeleton config={config} late={false} />
   }
 
   const caps = state?.capabilities
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">{config.label}</h1>
-          <p className="text-sm text-slate-500">
-            Przeciągaj za uchwyt (sześć kropek) po lewej stronie, aby zmieniać
-            kolejność wpisów na stronie.
-          </p>
-        </div>
-        {caps?.canCreateItem && (
-          <Button variant="primary" disabled={busy} onClick={openCreate}>
-            <Plus className="h-4 w-4" /> Dodaj {config.itemLabelSingular}
-          </Button>
-        )}
-      </div>
+      <PageHeader
+        title={config.label}
+        description={UNIFIED_LIST_HINT}
+        actions={
+          caps?.canCreateItem && (
+            <Button variant="primary" disabled={busy} onClick={openCreate}>
+              <Plus className="h-4 w-4" /> Dodaj {config.itemLabelSingular}
+            </Button>
+          )
+        }
+      />
 
       {caps && !caps.canCreateItem && caps.canEditPage && (
         <AlertBanner variant="info">
@@ -474,7 +474,7 @@ export function UnifiedPageListEditor({
             Brak przypiętych wpisów na tej stronie.
           </p>
         ) : (
-          <ul className="divide-y divide-slate-100">
+          <Stagger as="ul" className="divide-y divide-slate-100">
             {state!.items.map((item, idx) => (
               <li
                 key={item.documentId}
@@ -599,7 +599,7 @@ export function UnifiedPageListEditor({
                 </div>
               </li>
             ))}
-          </ul>
+          </Stagger>
         )}
       </Card>
 

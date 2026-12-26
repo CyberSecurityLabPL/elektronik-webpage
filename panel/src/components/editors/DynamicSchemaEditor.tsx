@@ -3,6 +3,12 @@
 import { MarkdownEditor } from "@/components/MarkdownEditor"
 import { MediaField, type MediaValue } from "@/components/MediaField"
 import {
+  CollectionNotice,
+  DynamicFormSkeleton,
+  DynamicListSkeleton,
+  DynamicZoneNotice,
+} from "@/components/skeletons"
+import {
   AlertBanner,
   Badge,
   Button,
@@ -12,6 +18,7 @@ import {
   Modal,
   Textarea,
 } from "@/components/ui/primitives"
+import { Stagger } from "@/components/ui/Stagger"
 import type { DynamicFieldSpec, SchemaAnalysis } from "@/lib/dynamic-schema"
 import { fromStrapiTime, toStrapiTime } from "@/lib/formatters"
 import {
@@ -129,7 +136,7 @@ function DynamicFields({
     onChange({ ...values, [name]: val })
 
   return (
-    <div className="space-y-4">
+    <Stagger className="space-y-4">
       {fields.map((f) => {
         const val = values[f.name]
         if (f.kind === "richtext") {
@@ -230,7 +237,7 @@ function DynamicFields({
           </div>
         )
       })}
-    </div>
+    </Stagger>
   )
 }
 
@@ -259,7 +266,6 @@ export function DynamicSchemaEditor({
       setLoading(false)
       return
     }
-    setLoading(true)
     setError(null)
     try {
       if (schema.kind === "singleType") {
@@ -291,10 +297,7 @@ export function DynamicSchemaEditor({
           {schema.displayName}
         </h1>
         <Card className="space-y-4 p-6">
-          <AlertBanner variant="info">
-            Ten typ treści wykorzystuje złożony układ bloków (Dynamic Zone).
-            Edycja jego sekcji odbywa się bezpośrednio w panelu Strapi.
-          </AlertBanner>
+          <DynamicZoneNotice />
           <a
             href={`${strapiAdminUrl}/content-manager/${schema.kind === "singleType" ? "single-types" : "collection-types"}/${schema.uid}`}
             target="_blank"
@@ -409,24 +412,25 @@ export function DynamicSchemaEditor({
         )}
       </div>
 
-      {schema.uid === "api::question.question" && (
-        <AlertBanner variant="info">
-          Pytania (FAQ) pojawiają się na stronie głównej po podpięciu ich w
-          bloku FAQ strony głównej w Strapi.
-        </AlertBanner>
-      )}
-      {schema.uid === "api::sponsor.sponsor" && (
-        <AlertBanner variant="info">
-          Lista sponsorów na obecnej stronie jest statyczna — ta kolekcja nie
-          zmienia automatycznie karuzeli na stronie głównej.
-        </AlertBanner>
-      )}
+      <CollectionNotice uid={schema.uid} />
 
       {error && !modalOpen && <AlertBanner variant="error">{error}</AlertBanner>}
       {notice && <AlertBanner variant="success">{notice}</AlertBanner>}
 
       {loading ? (
-        <p className="py-12 text-center text-sm text-slate-500">Ładowanie...</p>
+        schema.kind === "singleType" ? (
+          <DynamicFormSkeleton
+            fields={schema.fields}
+            canSave={perms.update || perms.create}
+            canPublish={schema.draftAndPublish && perms.publish}
+          />
+        ) : (
+          <DynamicListSkeleton
+            hasBadge={schema.draftAndPublish}
+            canUpdate={perms.update}
+            canDelete={perms.delete}
+          />
+        )
       ) : schema.kind === "singleType" ? (
         <Card className="space-y-5 p-6">
           <DynamicFields
@@ -462,7 +466,7 @@ export function DynamicSchemaEditor({
               Brak wpisów.
             </p>
           ) : (
-            <ul className="divide-y divide-slate-100">
+            <Stagger as="ul" className="divide-y divide-slate-100">
               {rows.map((row) => {
                 const editor = formatUpdatedBy(row)
                 return (
@@ -512,7 +516,7 @@ export function DynamicSchemaEditor({
                 </li>
                 )
               })}
-            </ul>
+            </Stagger>
           )}
         </Card>
       )}

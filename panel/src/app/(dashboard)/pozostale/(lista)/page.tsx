@@ -1,4 +1,6 @@
+import { PAGE_INTRO, PageHeader } from "@/components/PageHeader"
 import { Card } from "@/components/ui/primitives"
+import { Stagger } from "@/components/ui/Stagger"
 import { requireDashboardContext } from "@/lib/dashboard-context"
 import { Database } from "lucide-react"
 import Link from "next/link"
@@ -9,18 +11,13 @@ export default async function RemainingModelsIndexPage() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">Pozostałe kolekcje</h1>
-        <p className="text-sm text-slate-500">
-          Dodatkowe typy treści wykryte automatycznie w Strapi.
-        </p>
-      </div>
+      <PageHeader {...PAGE_INTRO.pozostale} />
       {!dynamicGroup || dynamicGroup.items.length === 0 ? (
         <Card className="p-8 text-center text-sm text-slate-500">
           Brak dodatkowych kolekcji dostępnych dla Twojej roli.
         </Card>
       ) : (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <Stagger className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {dynamicGroup.items.map((item) => (
             <Link key={item.key} href={item.href}>
               <Card className="flex items-center gap-3 p-4 transition hover:border-brand">
@@ -32,7 +29,7 @@ export default async function RemainingModelsIndexPage() {
               </Card>
             </Link>
           ))}
-        </div>
+        </Stagger>
       )}
     </div>
   )

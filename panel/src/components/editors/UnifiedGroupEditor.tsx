@@ -1,5 +1,7 @@
 "use client"
 
+import { PageHeader, UNIFIED_GROUP_HINT } from "@/components/PageHeader"
+import { UnifiedGroupPageSkeleton } from "@/components/skeletons"
 import {
   AlertBanner,
   Badge,
@@ -10,6 +12,7 @@ import {
   Modal,
   Textarea,
 } from "@/components/ui/primitives"
+import { Stagger } from "@/components/ui/Stagger"
 import { getPublishStatus, panelFetch } from "@/lib/panel-client"
 import type { UnifiedGroupSectionConfig } from "@/lib/sections"
 import type {
@@ -622,7 +625,7 @@ export function UnifiedGroupEditor({
   }, [config.groupTitleField, groups, isFiltering, trimmedSearch])
 
   if (loading && !state) {
-    return <p className="py-12 text-center text-sm text-slate-500">Ładowanie...</p>
+    return <UnifiedGroupPageSkeleton config={config} late={false} />
   }
 
   const allCollapsed =
@@ -641,16 +644,11 @@ export function UnifiedGroupEditor({
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">{config.label}</h1>
-          <p className="text-sm text-slate-500">
-            Przeciągaj za uchwyt (sześć kropek), aby zmieniać kolejność grup i
-            wpisów lub przenosić wpisy między grupami.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {caps?.canCreateGroup && (
+      <PageHeader
+        title={config.label}
+        description={UNIFIED_GROUP_HINT}
+        actions={
+          caps?.canCreateGroup && (
             <Button
               variant="primary"
               disabled={busy}
@@ -661,9 +659,9 @@ export function UnifiedGroupEditor({
             >
               <FolderPlus className="h-4 w-4" /> Dodaj {config.groupLabelSingular}
             </Button>
-          )}
-        </div>
-      </div>
+          )
+        }
+      />
 
       {/* Navigation bar live preview (draggable!) */}
       {config.isNavigation && (
@@ -991,7 +989,7 @@ export function UnifiedGroupEditor({
       )}
 
       {/* Groups */}
-      <div className="space-y-4">
+      <Stagger className="space-y-4">
         {visibleGroups.length === 0 ? (
           <Card className="p-8 text-center text-sm text-slate-500">
             {isFiltering
@@ -1426,7 +1424,7 @@ export function UnifiedGroupEditor({
             )
           })
         )}
-      </div>
+      </Stagger>
 
       {/* Unassigned tray */}
       {(state?.unassigned?.length ?? 0) > 0 && (

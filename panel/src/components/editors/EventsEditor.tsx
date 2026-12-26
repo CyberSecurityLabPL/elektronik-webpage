@@ -1,5 +1,7 @@
 "use client"
 
+import { PAGE_INTRO, PageHeader } from "@/components/PageHeader"
+import { EventListSkeleton } from "@/components/skeletons"
 import {
   AlertBanner,
   Badge,
@@ -10,6 +12,7 @@ import {
   Modal,
   Textarea,
 } from "@/components/ui/primitives"
+import { Stagger } from "@/components/ui/Stagger"
 import {
   formatPolishDate,
   formatUpdatedBy,
@@ -57,7 +60,6 @@ export function EventsEditor({ perms }: { perms: CrudPerms }) {
   const [saving, setSaving] = useState(false)
 
   const load = useCallback(async () => {
-    setLoading(true)
     setError(null)
     try {
       const res = await panelFetch<{ results: EventRow[] }>(
@@ -151,34 +153,32 @@ export function EventsEditor({ perms }: { perms: CrudPerms }) {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold text-slate-900">Wydarzenia</h1>
-            <Badge variant="info">Kalendarz / Aplikacja</Badge>
-          </div>
-          <p className="text-sm text-slate-500">
-            Zawody szkolne, święta i uroczystości.
-          </p>
-        </div>
-        {perms.create && (
-          <Button variant="primary" onClick={openCreate}>
-            <Plus className="h-4 w-4" /> Dodaj wydarzenie
-          </Button>
-        )}
-      </div>
+      <PageHeader
+        {...PAGE_INTRO.wydarzenia}
+        badges={<Badge variant="info">Kalendarz / Aplikacja</Badge>}
+        actions={
+          perms.create && (
+            <Button variant="primary" onClick={openCreate}>
+              <Plus className="h-4 w-4" /> Dodaj wydarzenie
+            </Button>
+          )
+        }
+      />
 
       {error && !modalOpen && <AlertBanner variant="error">{error}</AlertBanner>}
 
       <Card className="overflow-hidden">
         {loading ? (
-          <p className="p-8 text-center text-sm text-slate-500">Ładowanie...</p>
+          <EventListSkeleton
+            canUpdate={perms.update}
+            canDelete={perms.delete}
+          />
         ) : rows.length === 0 ? (
           <p className="p-8 text-center text-sm text-slate-500">
             Brak zapisanych wydarzeń.
           </p>
         ) : (
-          <ul className="divide-y divide-slate-100">
+          <Stagger as="ul" className="divide-y divide-slate-100">
             {rows.map((row) => {
               const badge = getPublishBadgeInfo(row, "n")
               const editor = formatUpdatedBy(row)
@@ -235,7 +235,7 @@ export function EventsEditor({ perms }: { perms: CrudPerms }) {
               </li>
               )
             })}
-          </ul>
+          </Stagger>
         )}
       </Card>
 

@@ -1,17 +1,19 @@
 "use client"
 
+import { DirtyBadge, PAGE_INTRO, PageHeader } from "@/components/PageHeader"
 import {
   AlertBanner,
-  Badge,
   Button,
   Card,
   Input,
   Label,
   Textarea,
 } from "@/components/ui/primitives"
+import { useStagger } from "@/components/ui/Stagger"
 import { useUnsavedChangesGuard } from "@/components/UnsavedChangesProvider"
 import { panelFetch } from "@/lib/panel-client"
 import type { CrudPerms } from "@/lib/permissions"
+import { cn } from "@/lib/utils"
 import { RotateCcw, Save } from "lucide-react"
 import { useCallback, useState } from "react"
 
@@ -22,6 +24,7 @@ export function ContactEditor({
   initial: { phone?: string; address?: string; email?: string }
   perms: CrudPerms
 }) {
+  const stagger = useStagger()
   const [saved, setSaved] = useState({
     phone: initial.phone ?? "",
     address: initial.address ?? "",
@@ -104,26 +107,14 @@ export function ContactEditor({
 
   return (
     <div className="space-y-5">
-      <div>
-        <div className="flex items-center gap-2">
-          <h1 className="text-2xl font-bold text-slate-900">Kontakt</h1>
-          <span
-            className={
-              isDirty ? "inline-flex" : "pointer-events-none invisible inline-flex"
-            }
-            aria-hidden={!isDirty}
-          >
-            <Badge variant="warning">Niezapisane zmiany</Badge>
-          </span>
-        </div>
-        <p className="text-sm text-slate-500">
-          Dane kontaktowe wyświetlane na podstronie Kontakt.
-        </p>
-      </div>
+      <PageHeader
+        {...PAGE_INTRO.kontakt}
+        badges={<DirtyBadge show={isDirty} />}
+      />
 
       {msg && <AlertBanner variant={msg.type}>{msg.text}</AlertBanner>}
 
-      <Card className="max-w-xl space-y-4 p-6">
+      <Card className={cn(stagger, "max-w-xl space-y-4 p-6")}>
         <div className="space-y-1.5">
           <Label>Telefon</Label>
           <Input value={phone} onChange={(e) => setPhone(e.target.value)} />

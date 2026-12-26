@@ -1,4 +1,6 @@
-import { AlertBanner, Badge, Card } from "@/components/ui/primitives"
+import { OwnPostsNotice } from "@/components/PageHeader"
+import { Badge, Card } from "@/components/ui/primitives"
+import { Stagger } from "@/components/ui/Stagger"
 import { requireDashboardContext } from "@/lib/dashboard-context"
 import {
   formatPolishDate,
@@ -6,7 +8,7 @@ import {
   getPublishBadgeInfo,
   type StrapiEditorRef,
 } from "@/lib/panel-client"
-import { getModelPerms } from "@/lib/permissions"
+import { getModelPerms, isOwnPostsOnly } from "@/lib/permissions"
 import { getSingleType, listCollection } from "@/lib/strapi-admin"
 import {
   AlertTriangle,
@@ -507,11 +509,6 @@ export default async function DashboardHomePage() {
     listWidgets.length < 2 ||
     statusCards.length < 2
 
-  const isCreatorRestricted =
-    !perms.isSuperAdmin &&
-    Object.values(perms.models).length > 0 &&
-    Object.values(perms.models).every((m) => m.isCreatorOnly)
-
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -532,26 +529,24 @@ export default async function DashboardHomePage() {
         </div>
       </div>
 
-      {isCreatorRestricted && (
-        <AlertBanner variant="info">
-          Twoja rola pozwala tworzyć i przeglądać wyłącznie własne wpisy (szkice
-          do publikacji przez administratora).
-        </AlertBanner>
-      )}
+      {isOwnPostsOnly(perms) && <OwnPostsNotice where="pulpit" />}
 
       {/* Quick actions */}
       {quickActions.length > 0 && (
-        <div className="flex flex-wrap gap-2.5">{quickActions}</div>
+        <Stagger className="flex flex-wrap gap-2.5">{quickActions}</Stagger>
       )}
 
       {/* Status cards */}
       {statusCards.length > 0 && (
-        <div className={statusGridClass(statusCards.length)}>{statusCards}</div>
+        <Stagger from={2} className={statusGridClass(statusCards.length)}>
+          {statusCards}
+        </Stagger>
       )}
 
       {/* Recent lists */}
       {listWidgets.length > 0 && (
-        <div
+        <Stagger
+          from={4}
           className={
             listWidgets.length === 1
               ? "grid grid-cols-1 gap-6"
@@ -568,7 +563,7 @@ export default async function DashboardHomePage() {
               {w.node}
             </div>
           ))}
-        </div>
+        </Stagger>
       )}
 
       {/* Accessible sections shortcut grid for non-full-access / sparse dashboards */}
