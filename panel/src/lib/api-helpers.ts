@@ -4,6 +4,7 @@ import { verifySameOrigin } from "./csrf"
 import * as revalidate from "./revalidate"
 import type { PanelSession } from "./session"
 import { StrapiAdminError } from "./strapi-admin"
+import { describeValidationError } from "./strapi-errors"
 
 const UID_REGEX = /^api::[a-z0-9-]+\.[a-z0-9-]+$/
 const DOCUMENT_ID_REGEX = /^[a-zA-Z0-9_-]+$/
@@ -42,8 +43,15 @@ export function mapStrapiErrorToPolish(err: StrapiAdminError): {
   if (err.status === 400) {
     return {
       status: 400,
-      message: `Błąd walidacji danych: ${err.message}`,
+      message: `Nie zapisano. ${describeValidationError(err.message, err.details)}`,
       details: err.details,
+    }
+  }
+  if (err.status === 503 || err.status === 504) {
+    return {
+      status: 503,
+      message:
+        "Serwer treści (Strapi) nie odpowiada. Zmiana mogła się nie zapisać, spróbuj ponownie za chwilę.",
     }
   }
   return {

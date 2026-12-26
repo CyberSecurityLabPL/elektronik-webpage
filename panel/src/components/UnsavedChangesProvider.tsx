@@ -18,14 +18,15 @@ export interface UnsavedGuardConfig {
   label?: string
   /** Returns true if save succeeded and navigation may proceed. */
   onSave?: () => Promise<boolean> | boolean
-  onDiscard?: () => void
+  /** Rejects if changes already stored on the server could not be reverted. */
+  onDiscard?: () => Promise<void> | void
 }
 
 interface StoredGuard {
   isDirty: boolean
   label?: string
   onSaveRef: { current?: () => Promise<boolean> | boolean }
-  onDiscardRef: { current?: () => void }
+  onDiscardRef: { current?: () => Promise<void> | void }
 }
 
 interface UnsavedContextValue {
@@ -50,7 +51,10 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
   >(null)
   const [activeGuard, setActiveGuard] = useState<StoredGuard | null>(null)
   const [savingBeforeLeave, setSavingBeforeLeave] = useState(false)
+  const [discarding, setDiscarding] = useState(false)
+  const [discardFailed, setDiscardFailed] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
+  const busy = savingBeforeLeave || discarding
 
   const recomputeDirty = useCallback(() => {
     let dirty = false
@@ -99,6 +103,7 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
         return
       }
       setSaveError(null)
+      setDiscardFailed(false)
       setActiveGuard(dirty)
       setPendingAction(() => action)
     },
@@ -106,27 +111,40 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
   )
 
   const handleStay = () => {
-    if (savingBeforeLeave) return
+    if (busy) return
     setPendingAction(null)
     setActiveGuard(null)
     setSaveError(null)
   }
 
-  const handleDiscard = () => {
-    if (savingBeforeLeave) return
+  const handleDiscard = async () => {
+    if (busy) return
     const next = pendingAction
-    try {
-      activeGuard?.onDiscardRef.current?.()
-    } finally {
-      setPendingAction(null)
-      setActiveGuard(null)
+    if (!discardFailed) {
+      setDiscarding(true)
       setSaveError(null)
-      if (next) void next()
+      try {
+        await activeGuard?.onDiscardRef.current?.()
+      } catch (err) {
+        setDiscardFailed(true)
+        setSaveError(
+          err instanceof Error
+            ? err.message
+            : "Nie udało się cofnąć zapisanego szkicu."
+        )
+        return
+      } finally {
+        setDiscarding(false)
+      }
     }
+    setPendingAction(null)
+    setActiveGuard(null)
+    setSaveError(null)
+    if (next) void next()
   }
 
   const handleSaveAndLeave = async () => {
-    if (!activeGuard?.onSaveRef.current || savingBeforeLeave) return
+    if (!activeGuard?.onSaveRef.current || busy) return
     setSavingBeforeLeave(true)
     setSaveError(null)
     try {
@@ -189,22 +207,27 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
           <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-3">
             <Button
               variant="outline"
-              disabled={savingBeforeLeave}
+              disabled={busy}
               onClick={handleStay}
             >
               Zostań
             </Button>
             <Button
               variant="danger"
-              disabled={savingBeforeLeave}
-              onClick={handleDiscard}
+              disabled={busy}
+              onClick={() => void handleDiscard()}
             >
-              <Trash2 className="h-4 w-4" /> Odrzuć zmiany
+              <Trash2 className="h-4 w-4" />{" "}
+              {discarding
+                ? "Odrzucanie..."
+                : discardFailed
+                  ? "Wyjdź mimo to"
+                  : "Odrzuć zmiany"}
             </Button>
             {canSaveInModal && (
               <Button
                 variant="primary"
-                disabled={savingBeforeLeave}
+                disabled={busy}
                 onClick={() => void handleSaveAndLeave()}
               >
                 <Save className="h-4 w-4" />

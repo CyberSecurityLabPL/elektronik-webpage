@@ -81,6 +81,7 @@ export function EventsEditor({ perms }: { perms: CrudPerms }) {
     setDate("")
     setType(EVENT_TYPES[0])
     setDescription("")
+    setError(null)
     setModalOpen(true)
   }
 
@@ -90,7 +91,13 @@ export function EventsEditor({ perms }: { perms: CrudPerms }) {
     setDate(toLocal(row.date))
     setType(row.type || EVENT_TYPES[0])
     setDescription(row.description ?? "")
+    setError(null)
     setModalOpen(true)
+  }
+
+  const closeModal = () => {
+    setModalOpen(false)
+    setError(null)
   }
 
   const handleSave = async (publish: boolean) => {
@@ -161,7 +168,7 @@ export function EventsEditor({ perms }: { perms: CrudPerms }) {
         )}
       </div>
 
-      {error && <AlertBanner variant="error">{error}</AlertBanner>}
+      {error && !modalOpen && <AlertBanner variant="error">{error}</AlertBanner>}
 
       <Card className="overflow-hidden">
         {loading ? (
@@ -234,7 +241,8 @@ export function EventsEditor({ perms }: { perms: CrudPerms }) {
 
       <Modal
         open={modalOpen}
-        onClose={() => setModalOpen(false)}
+        onClose={closeModal}
+        persistent
         title={editing ? "Edytuj wydarzenie" : "Nowe wydarzenie"}
       >
         <div className="space-y-4">
@@ -278,8 +286,9 @@ export function EventsEditor({ perms }: { perms: CrudPerms }) {
               onChange={(e) => setDescription(e.target.value)}
             />
           </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <Button variant="outline" onClick={() => setModalOpen(false)}>
+          {error && <AlertBanner variant="error">{error}</AlertBanner>}
+          <div className="flex flex-wrap justify-end gap-2 pt-2">
+            <Button variant="outline" onClick={closeModal}>
               Anuluj
             </Button>
             <Button

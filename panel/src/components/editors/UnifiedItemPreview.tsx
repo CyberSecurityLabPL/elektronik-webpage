@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/primitives"
 import {
   formatPolishDate,
   formatUpdatedBy,
+  getPublishStatus,
   panelAssetUrl,
   type StrapiEditorRef,
 } from "@/lib/panel-client"
@@ -90,6 +91,18 @@ function EditorStamp({ item }: { item: UnifiedRecord }) {
   )
 }
 
+function DraftStamp({ item }: { item: UnifiedRecord }) {
+  const status = getPublishStatus(item)
+  if (status === "published") return null
+  return (
+    <Badge variant={status === "draft" ? "warning" : "info"} className="mt-1">
+      {status === "draft"
+        ? "Szkic, niewidoczny na stronie"
+        : "Ma nieopublikowane zmiany"}
+    </Badge>
+  )
+}
+
 export function UnifiedItemPreview({
   sectionKey,
   item,
@@ -113,6 +126,7 @@ export function UnifiedItemPreview({
   return (
     <div className="min-w-0 flex-1">
       {inner}
+      <DraftStamp item={item} />
       <EditorStamp item={item} />
     </div>
   )

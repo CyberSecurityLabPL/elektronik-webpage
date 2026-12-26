@@ -14,6 +14,7 @@ import {
   createAndAttachToPage,
   deleteGroupSafely,
   moveItemBetweenGroups,
+  renameGroup,
   reorderRelation,
   unlinkItemFromParent,
 } from "@/lib/unified-relations"
@@ -48,6 +49,14 @@ const ActionSchema = z.discriminatedUnion("action", [
     action: z.literal("rename-group"),
     groupDocumentId: DocumentIdSchema,
     title: z.string().min(1, "Podaj nazwę grupy."),
+  }),
+  z.object({
+    action: z.literal("publish-group"),
+    groupDocumentId: DocumentIdSchema,
+  }),
+  z.object({
+    action: z.literal("attach-group"),
+    group: RefSchema,
   }),
   z.object({
     action: z.literal("reorder-groups"),
@@ -238,23 +247,61 @@ export async function POST(
               status: 400,
             }
           }
-          const groupPerms = getModelPerms(perms, groupCfg.groupUid)
-          const payload = { [groupCfg.groupTitleField]: act.title.trim() }
-          const res = groupPerms.publish
-            ? await strapiAdmin.publishDocument(
-                curSession,
-                groupCfg.groupUid,
-                act.groupDocumentId,
-                payload
-              )
-            : await strapiAdmin.updateDocument(
-                curSession,
-                groupCfg.groupUid,
-                act.groupDocumentId,
-                payload
-              )
+          const res = await renameGroup(
+            curSession,
+            groupCfg,
+            act.groupDocumentId,
+            act.title.trim(),
+            perms
+          )
           return {
-            payload: { ok: true, data: res.data },
+            payload: { ok: true },
+            session: res.session,
+            rotated: rotated || res.rotated,
+          }
+        }
+
+        case "publish-group": {
+          if (!groupCfg) {
+            return {
+              payload: { error: "Ta sekcja nie obsługuje grup." },
+              session: curSession,
+              rotated,
+              status: 400,
+            }
+          }
+          const res = await strapiAdmin.publishDocument(
+            curSession,
+            groupCfg.groupUid,
+            act.groupDocumentId,
+            {}
+          )
+          return {
+            payload: { ok: true },
+            session: res.session,
+            rotated: rotated || res.rotated,
+          }
+        }
+
+        case "attach-group": {
+          if (!groupCfg) {
+            return {
+              payload: { error: "Ta sekcja nie obsługuje grup." },
+              session: curSession,
+              rotated,
+              status: 400,
+            }
+          }
+          const res = await attachItemToParent(
+            curSession,
+            groupCfg.pageUid,
+            null,
+            groupCfg.pageToGroupField,
+            act.group,
+            pagePerms.publish
+          )
+          return {
+            payload: { ok: true },
             session: res.session,
             rotated: rotated || res.rotated,
           }
@@ -275,7 +322,8 @@ export async function POST(
             null,
             groupCfg.pageToGroupField,
             act.ordered,
-            pagePerms.publish
+            pagePerms.publish,
+            { onlyAttached: true }
           )
           return {
             payload: { ok: true },

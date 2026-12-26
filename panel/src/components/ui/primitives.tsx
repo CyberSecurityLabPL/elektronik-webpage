@@ -5,6 +5,7 @@ import { AlertCircle, CheckCircle2, Info, X } from "lucide-react"
 import {
   useEffect,
   useId,
+  useRef,
   type ButtonHTMLAttributes,
   type HTMLAttributes,
   type InputHTMLAttributes,
@@ -175,19 +176,23 @@ export function Modal({
   title,
   children,
   maxWidth = "max-w-2xl",
+  persistent = false,
 }: {
   open: boolean
   onClose: () => void
   title: string
   children: ReactNode
   maxWidth?: string
+  /** Formularze: zamyka tylko przycisk, żeby klik obok nie skasował wpisanych danych. */
+  persistent?: boolean
 }) {
   const titleId = useId()
+  const pressedBackdropRef = useRef(false)
 
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose()
+      if (e.key === "Escape" && !persistent) onClose()
     }
     const prevOverflow = document.body.style.overflow
     document.body.style.overflow = "hidden"
@@ -196,13 +201,21 @@ export function Modal({
       document.body.style.overflow = prevOverflow
       window.removeEventListener("keydown", onKey)
     }
-  }, [open, onClose])
+  }, [open, onClose, persistent])
 
   if (!open) return null
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[1px]"
-      onClick={onClose}
+      onMouseDown={(e) => {
+        pressedBackdropRef.current = e.target === e.currentTarget
+      }}
+      onClick={(e) => {
+        // Zaznaczanie tekstu zakończone poza oknem też wywołuje klik w tło.
+        const onBackdrop =
+          e.target === e.currentTarget && pressedBackdropRef.current
+        if (onBackdrop && !persistent) onClose()
+      }}
     >
       <div
         role="dialog"

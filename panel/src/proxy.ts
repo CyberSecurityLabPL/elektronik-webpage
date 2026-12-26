@@ -8,7 +8,7 @@ import {
   PANEL_COOKIE_NAME,
 } from "@/lib/session"
 import { isSessionRevoked, touchSession } from "@/lib/session-registry"
-import { refreshSession } from "@/lib/strapi-admin"
+import { isSessionRejected, refreshSession } from "@/lib/strapi-admin"
 
 const PUBLIC_PATHS = ["/login", "/api/auth/login", "/api/health", "/robots.txt"]
 const PROACTIVE_REFRESH_MARGIN_MS = 120_000
@@ -115,7 +115,9 @@ export async function proxy(req: NextRequest) {
         buildSessionCookieOptions(refreshed.rememberMe, isSecureCookie(req))
       )
       return res
-    } catch {
+    } catch (err) {
+      // Awaria Strapi to nie koniec sesji: zostawiamy ciasteczko, a strona pokaże błąd.
+      if (!isSessionRejected(err)) return withNoIndex(NextResponse.next())
       const res = withNoIndex(NextResponse.redirect(buildLoginRedirectUrl(req)))
       res.cookies.set(
         PANEL_COOKIE_NAME,

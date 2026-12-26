@@ -97,6 +97,8 @@ export function SubstitutionsEditor({
     text: string
   } | null>(null)
 
+  const [loadFailed, setLoadFailed] = useState(false)
+
   const loadSeqRef = useRef(0)
 
   const loadRecent = useCallback(async () => {
@@ -112,6 +114,9 @@ export function SubstitutionsEditor({
       setLoading(true)
       setMsg(null)
       setDeletedUndo(null)
+      setLoadFailed(false)
+      // Wpis poprzedniego dnia nie może zostać: zapis przeniósłby go na nową datę.
+      setCurrentDoc(null)
       try {
         const sp = new URLSearchParams({
           page: "1",
@@ -149,6 +154,7 @@ export function SubstitutionsEditor({
         })
       } catch (err) {
         if (reqId !== loadSeqRef.current) return
+        setLoadFailed(true)
         setMsg({
           type: "error",
           text:
@@ -171,7 +177,10 @@ export function SubstitutionsEditor({
     void loadForDate(selectedDate)
   }, [selectedDate, loadForDate])
 
-  const canSave = currentDoc?.documentId ? perms.update : perms.create
+  const canSave =
+    !loading &&
+    !loadFailed &&
+    (currentDoc?.documentId ? perms.update : perms.create)
   const isDirty =
     !loading &&
     canSave &&

@@ -10,7 +10,7 @@ import {
   Modal,
   Textarea,
 } from "@/components/ui/primitives"
-import { panelFetch } from "@/lib/panel-client"
+import { getPublishStatus, panelFetch } from "@/lib/panel-client"
 import type { UnifiedGroupSectionConfig } from "@/lib/sections"
 import type {
   UnifiedCapabilities,
@@ -32,6 +32,7 @@ import {
   RefreshCw,
   RotateCcw,
   Save,
+  Send,
   Search,
   Trash2,
   Unlink,
@@ -130,9 +131,9 @@ export function UnifiedGroupEditor({
     "default" | "secondary" | "outline"
   >("secondary")
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (keepError = false) => {
     setLoading(true)
-    setError(null)
+    if (!keepError) setError(null)
     try {
       const data = await panelFetch<GroupStatePayload>(
         `/unified/${config.key}`
@@ -208,8 +209,42 @@ export function UnifiedGroupEditor({
     }
   }
 
+  const pageIsDraft = Boolean(
+    state?.page?.documentId && getPublishStatus(state.page) === "draft"
+  )
+  const anyModalOpen = Boolean(itemModal || newGroupOpen || renameGroupTarget)
+
+  const closeModals = () => {
+    setItemModal(null)
+    setNewGroupOpen(false)
+    setRenameGroupTarget(null)
+    setError(null)
+  }
+
+  const handlePublishGroup = async (groupDocumentId: string) => {
+    const res = await runAction({ action: "publish-group", groupDocumentId })
+    if (res) {
+      await load()
+      setNotice("Opublikowano grupę.")
+    }
+  }
+
+  const handleAttachGroup = async (group: UnifiedRecord) => {
+    const res = await runAction({
+      action: "attach-group",
+      group: { id: group.id, documentId: group.documentId },
+    })
+    if (res) {
+      await load()
+      setNotice("Podpięto grupę do strony.")
+    }
+  }
+
   const handleCreateGroup = async () => {
-    if (!newGroupTitle.trim()) return
+    if (!newGroupTitle.trim()) {
+      setError("Wpisz nazwę grupy.")
+      return
+    }
     const res = await runAction({
       action: "create-group",
       title: newGroupTitle.trim(),
@@ -224,7 +259,11 @@ export function UnifiedGroupEditor({
   }
 
   const handleRenameGroup = async () => {
-    if (!renameGroupTarget || !renameGroupTarget.title.trim()) return
+    if (!renameGroupTarget) return
+    if (!renameGroupTarget.title.trim()) {
+      setError("Wpisz nazwę grupy.")
+      return
+    }
     const res = await runAction({
       action: "rename-group",
       groupDocumentId: renameGroupTarget.documentId,
@@ -238,29 +277,40 @@ export function UnifiedGroupEditor({
   }
 
   const handleReorderGroups = async (fromIdx: number, toIdx: number) => {
-    if (!state || fromIdx === toIdx) return
+    if (!state) return
+    // Grupy niepodpięte do strony są na końcu listy i nie mają kolejności.
+    const lastLinked = state.groups.filter((g) => g.linked).length - 1
+    toIdx = Math.min(toIdx, lastLinked)
+    if (fromIdx > lastLinked || fromIdx === toIdx) return
     const next = reorderArray(state.groups, fromIdx, toIdx)
     if (next === state.groups) return
     const prevGroups = state.groups
     setState({ ...state, groups: next })
     const res = await runAction({
       action: "reorder-groups",
-      ordered: next.map((g) => ({
-        id: g.group.id,
-        documentId: g.group.documentId,
-      })),
+      ordered: next
+        .filter((g) => g.linked)
+        .map((g) => ({
+          id: g.group.id,
+          documentId: g.group.documentId,
+        })),
     })
     if (res) {
       setNotice("Zaktualizowano kolejność grup.")
     } else {
       setState((cur) => (cur ? { ...cur, groups: prevGroups } : cur))
-      await load()
+      await load(true)
     }
   }
 
+  const fullItems = (entry: UnifiedGroupEntry): UnifiedRecord[] =>
+    state?.groups.find((g) => g.group.documentId === entry.group.documentId)
+      ?.items ?? entry.items
+
   const handleDeleteGroup = async (entry: UnifiedGroupEntry) => {
     const title = String(entry.group[config.groupTitleField] ?? "Bez nazwy")
-    const count = entry.items.length
+    // Przy włączonym wyszukiwaniu entry.items to tylko pasujące wpisy.
+    const count = fullItems(entry).length
     const confirmMsg =
       count > 0
         ? `Usunąć grupę „${title}”? Znajduje się w niej ${count} wpis(ów) — NIE zostaną usunięte, tylko przeniesione do sekcji „Nieprzypisane”.`
@@ -281,12 +331,14 @@ export function UnifiedGroupEditor({
   }
 
   const openCreateItem = (groupDocumentId: string) => {
+    setError(null)
     setFormValues(extractInitialFormValues(config.fields, null))
     setEditTargetGroupId(groupDocumentId)
     setItemModal({ mode: "create", groupDocumentId })
   }
 
   const openEditItem = (groupDocumentId: string, item: UnifiedRecord) => {
+    setError(null)
     setFormValues(extractInitialFormValues(config.fields, item))
     setEditTargetGroupId(groupDocumentId)
     setItemModal({ mode: "edit", groupDocumentId, item })
@@ -334,11 +386,12 @@ export function UnifiedGroupEditor({
       })
       if (res) {
         let moved = false
-        if (
+        const wantsMove = Boolean(
           caps?.canMoveItems &&
-          editTargetGroupId &&
-          editTargetGroupId !== itemModal.groupDocumentId
-        ) {
+            editTargetGroupId &&
+            editTargetGroupId !== itemModal.groupDocumentId
+        )
+        if (wantsMove) {
           const moveRes = await runAction({
             action: "move-item",
             item: {
@@ -352,6 +405,12 @@ export function UnifiedGroupEditor({
         }
         setItemModal(null)
         await load()
+        if (wantsMove && !moved) {
+          setError(
+            "Zapisano zmiany, ale nie udało się przenieść wpisu do wybranej grupy."
+          )
+          return
+        }
         setNotice(
           moved
             ? "Zapisano zmiany i przeniesiono wpis do wybranej grupy."
@@ -387,7 +446,7 @@ export function UnifiedGroupEditor({
       setNotice("Zmieniono kolejność wpisów.")
     } else {
       setState((cur) => (cur ? { ...cur, groups: prevGroups } : cur))
-      await load()
+      await load(true)
     }
   }
 
@@ -415,7 +474,7 @@ export function UnifiedGroupEditor({
     item: UnifiedRecord
   ) => {
     const itemLabel = String(item[config.itemPrimaryField] ?? "Wpis")
-    const prevOrder = entry.items.map((i) => ({
+    const prevOrder = fullItems(entry).map((i) => ({
       id: i.id,
       documentId: i.documentId,
     }))
@@ -481,7 +540,7 @@ export function UnifiedGroupEditor({
     }
   }
 
-  const handleSavePageSettings = async () => {
+  const handleSavePageSettings = async (publish = false) => {
     const data: Record<string, unknown> = config.isNavigation
       ? {
           timetable:
@@ -511,11 +570,17 @@ export function UnifiedGroupEditor({
     const res = await runAction({
       action: "update-page-settings",
       data,
-      publish: true,
+      publish: publish || !pageIsDraft,
     })
     if (res) {
       await load()
-      setNotice("Zapisano ustawienia strony.")
+      setNotice(
+        publish
+          ? "Opublikowano stronę."
+          : pageIsDraft
+            ? "Zapisano ustawienia. Strona nadal nie jest opublikowana."
+            : "Zapisano ustawienia strony."
+      )
     }
   }
 
@@ -589,7 +654,10 @@ export function UnifiedGroupEditor({
             <Button
               variant="primary"
               disabled={busy}
-              onClick={() => setNewGroupOpen(true)}
+              onClick={() => {
+                setError(null)
+                setNewGroupOpen(true)
+              }}
             >
               <FolderPlus className="h-4 w-4" /> Dodaj {config.groupLabelSingular}
             </Button>
@@ -632,7 +700,7 @@ export function UnifiedGroupEditor({
                 className="h-11 w-11 shrink-0 object-contain"
               />
               <div className="flex flex-wrap items-center gap-1.5">
-                {groups.map((g, idx) => {
+                {groups.filter((g) => g.linked).map((g, idx) => {
                   const isMore = idx >= 5
                   const isDrop =
                     overPreviewIdx === idx &&
@@ -790,7 +858,7 @@ export function UnifiedGroupEditor({
               <Button
                 variant="primary"
                 disabled={busy}
-                onClick={() => void handleSavePageSettings()}
+                onClick={() => void handleSavePageSettings(false)}
               >
                 <Save className="h-4 w-4" /> Zapisz ustawienia
               </Button>
@@ -806,7 +874,28 @@ export function UnifiedGroupEditor({
         </AlertBanner>
       )}
 
-      {error && <AlertBanner variant="error">{error}</AlertBanner>}
+      {pageIsDraft && (
+        <AlertBanner variant="warning">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>
+              Ta strona nie jest opublikowana, więc zmiany nie są widoczne dla
+              odwiedzających.
+            </span>
+            {caps?.canEditPage && caps.canPublishPage && (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy}
+                onClick={() => void handleSavePageSettings(true)}
+              >
+                <Send className="h-3.5 w-3.5" /> Opublikuj stronę
+              </Button>
+            )}
+          </div>
+        </AlertBanner>
+      )}
+
+      {error && !anyModalOpen && <AlertBanner variant="error">{error}</AlertBanner>}
       {notice && <AlertBanner variant="success">{notice}</AlertBanner>}
 
       {/* Search & Collapse toolbar */}
@@ -916,8 +1005,10 @@ export function UnifiedGroupEditor({
             )
             const isCollapsed =
               !isFiltering && Boolean(collapsedGroups[entry.group.documentId])
+            const isLinked = entry.linked
+            const isDraftGroup = getPublishStatus(entry.group) === "draft"
             const canDragGroups = Boolean(
-              caps?.canReorderGroups && !busy && !isFiltering
+              caps?.canReorderGroups && !busy && !isFiltering && isLinked
             )
             const isGroupDropTarget =
               !isFiltering &&
@@ -977,7 +1068,7 @@ export function UnifiedGroupEditor({
                 } ${isGroupDropTarget ? "ring-2 ring-brand ring-offset-1" : ""}`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-4 py-3">
-                  <div className="flex items-center gap-2">
+                  <div className="flex min-w-0 flex-wrap items-center gap-2">
                     {canDragGroups && (
                       <span
                         tabIndex={0}
@@ -1023,10 +1114,16 @@ export function UnifiedGroupEditor({
                       </span>
                     </button>
                     <Badge>{entry.items.length}</Badge>
-                    {config.isNavigation && !isFiltering && gIdx < 5 && (
+                    {isDraftGroup && (
+                      <Badge variant="warning">Szkic, niewidoczna</Badge>
+                    )}
+                    {!isLinked && (
+                      <Badge variant="warning">Niepodpięta do strony</Badge>
+                    )}
+                    {config.isNavigation && isLinked && !isFiltering && gIdx < 5 && (
                       <Badge variant="info">Pasek główny</Badge>
                     )}
-                    {config.isNavigation && !isFiltering && gIdx >= 5 && (
+                    {config.isNavigation && isLinked && !isFiltering && gIdx >= 5 && (
                       <Badge variant="default">Więcej</Badge>
                     )}
                   </div>
@@ -1054,17 +1151,40 @@ export function UnifiedGroupEditor({
                         </Button>
                       </div>
                     )}
+                    {isDraftGroup && caps?.canPublishGroup && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={busy}
+                        onClick={() =>
+                          void handlePublishGroup(entry.group.documentId)
+                        }
+                      >
+                        <Send className="h-3.5 w-3.5" /> Opublikuj grupę
+                      </Button>
+                    )}
+                    {!isLinked && caps?.canEditPage && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={busy}
+                        onClick={() => void handleAttachGroup(entry.group)}
+                      >
+                        <Link2 className="h-3.5 w-3.5" /> Podepnij do strony
+                      </Button>
+                    )}
                     {caps?.canEditGroup && (
                       <Button
                         size="icon"
                         variant="ghost"
                         title="Zmień nazwę grupy"
-                        onClick={() =>
+                        onClick={() => {
+                          setError(null)
                           setRenameGroupTarget({
                             documentId: entry.group.documentId,
                             title: gTitle,
                           })
-                        }
+                        }}
                       >
                         <Pencil className="h-4 w-4" />
                       </Button>
@@ -1176,7 +1296,7 @@ export function UnifiedGroupEditor({
                               isDraggingThis ? "bg-slate-100 opacity-50" : ""
                             } ${isDropHere ? "border-t-2 border-t-brand bg-brand-soft/30" : ""}`}
                           >
-                            <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                            <div className="flex min-w-0 flex-1 basis-full items-center gap-2.5 sm:basis-0">
                               {canDragItems && (
                                 <span
                                   tabIndex={0}
@@ -1223,7 +1343,7 @@ export function UnifiedGroupEditor({
                               />
                             </div>
 
-                            <div className="flex flex-wrap items-center gap-1">
+                            <div className="ml-auto flex flex-wrap items-center gap-1">
                               {caps?.canReorderItems && !isFiltering && (
                                 <div className="flex items-center sm:hidden">
                                   <Button
@@ -1387,7 +1507,8 @@ export function UnifiedGroupEditor({
       {/* Create Group Modal */}
       <Modal
         open={newGroupOpen}
-        onClose={() => setNewGroupOpen(false)}
+        onClose={closeModals}
+        persistent
         title={`Dodaj ${config.groupLabelSingular}`}
         maxWidth="max-w-md"
       >
@@ -1400,8 +1521,9 @@ export function UnifiedGroupEditor({
               placeholder="Wpisz nazwę..."
             />
           </div>
+          {error && <AlertBanner variant="error">{error}</AlertBanner>}
           <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={() => setNewGroupOpen(false)}>
+            <Button variant="outline" onClick={closeModals}>
               Anuluj
             </Button>
             <Button
@@ -1418,7 +1540,8 @@ export function UnifiedGroupEditor({
       {/* Rename Group Modal */}
       <Modal
         open={Boolean(renameGroupTarget)}
-        onClose={() => setRenameGroupTarget(null)}
+        onClose={closeModals}
+        persistent
         title="Zmień nazwę grupy"
         maxWidth="max-w-md"
       >
@@ -1434,10 +1557,11 @@ export function UnifiedGroupEditor({
               }
             />
           </div>
+          {error && <AlertBanner variant="error">{error}</AlertBanner>}
           <div className="flex justify-end gap-2">
             <Button
               variant="outline"
-              onClick={() => setRenameGroupTarget(null)}
+              onClick={closeModals}
             >
               Anuluj
             </Button>
@@ -1455,7 +1579,8 @@ export function UnifiedGroupEditor({
       {/* Create/Edit Item Modal */}
       <Modal
         open={Boolean(itemModal)}
-        onClose={() => setItemModal(null)}
+        onClose={closeModals}
+        persistent
         title={
           itemModal?.mode === "edit"
             ? `Edytuj ${config.itemLabelSingular}`
@@ -1489,8 +1614,9 @@ export function UnifiedGroupEditor({
             values={formValues}
             onChange={setFormValues}
           />
+          {error && <AlertBanner variant="error">{error}</AlertBanner>}
           <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
-            <Button variant="outline" onClick={() => setItemModal(null)}>
+            <Button variant="outline" onClick={closeModals}>
               Anuluj
             </Button>
             {caps?.canPublishItem ? (

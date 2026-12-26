@@ -9,6 +9,9 @@ import {
 
 const REFRESH_COOKIE_NAME = "strapi_admin_refresh"
 const PROACTIVE_REFRESH_MARGIN_MS = 60_000
+const REQUEST_TIMEOUT_MS = 15_000
+const REFRESH_TIMEOUT_MS = 8_000
+const UPLOAD_TIMEOUT_MS = 5 * 60_000
 
 export class StrapiAdminError extends Error {
   constructor(
@@ -19,6 +22,11 @@ export class StrapiAdminError extends Error {
   ) {
     super(message)
     this.name = "StrapiAdminError"
+  }
+
+  /** Błąd wspólnego odświeżania może pochodzić z drugiej kopii modułu (proxy / API). */
+  static [Symbol.hasInstance](value: unknown): boolean {
+    return value instanceof Error && value.name === "StrapiAdminError"
   }
 }
 
@@ -92,6 +100,32 @@ export interface StrapiRelationRef {
   [key: string]: unknown
 }
 
+/** Fetch do Strapi z limitem czasu. Brak odpowiedzi zgłasza jako błąd 503. */
+async function strapiFetch(
+  path: string,
+  init: RequestInit,
+  timeoutMs = REQUEST_TIMEOUT_MS
+): Promise<Response> {
+  try {
+    return await fetch(`${getStrapiInternalUrl()}${path}`, {
+      ...init,
+      cache: "no-store",
+      signal: AbortSignal.timeout(timeoutMs),
+    })
+  } catch (err) {
+    console.error(
+      `Strapi nie odpowiada (${init.method ?? "GET"} ${path.split("?")[0]}):`,
+      err instanceof Error ? err.message : err
+    )
+    throw new StrapiAdminError("Strapi nie odpowiada.", 503)
+  }
+}
+
+/** Strapi odrzuciło sesję, więc trzeba zalogować się ponownie. */
+export function isSessionRejected(err: unknown): boolean {
+  return err instanceof StrapiAdminError && err.status === 401
+}
+
 function extractRefreshCookie(headers: Headers): string | null {
   const cookies: string[] = []
   const withGetSetCookie = headers as Headers & {
@@ -139,11 +173,10 @@ export async function loginAdmin(
   rememberMe = false
 ): Promise<PanelSession> {
   const deviceId = crypto.randomUUID()
-  const res = await fetch(`${getStrapiInternalUrl()}/admin/login`, {
+  const res = await strapiFetch("/admin/login", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ email, password, rememberMe, deviceId }),
-    cache: "no-store",
   })
 
   if (!res.ok) {
@@ -175,9 +208,8 @@ export async function loginAdmin(
 
   if (roles.length === 0) {
     try {
-      const meRes = await fetch(`${getStrapiInternalUrl()}/admin/users/me`, {
+      const meRes = await strapiFetch("/admin/users/me", {
         headers: { Authorization: `Bearer ${accessToken}` },
-        cache: "no-store",
       })
       if (meRes.ok) {
         const meJson = (await meRes.json()) as {
@@ -217,17 +249,25 @@ export async function refreshSession(
   session: PanelSession
 ): Promise<PanelSession> {
   return withSingleFlightRefresh(session.refreshToken, async () => {
-    const res = await fetch(`${getStrapiInternalUrl()}/admin/access-token`, {
-      method: "POST",
-      headers: {
-        Cookie: `${REFRESH_COOKIE_NAME}=${session.refreshToken}`,
+    const res = await strapiFetch(
+      "/admin/access-token",
+      {
+        method: "POST",
+        headers: {
+          Cookie: `${REFRESH_COOKIE_NAME}=${session.refreshToken}`,
+        },
       },
-      cache: "no-store",
-    })
+      REFRESH_TIMEOUT_MS
+    )
 
     if (!res.ok) {
       const err = await parseErrorBody(res)
-      throw new StrapiAdminError(err.message, res.status, err.details)
+      const rejected = [400, 401, 403].includes(res.status)
+      throw new StrapiAdminError(
+        err.message,
+        rejected ? 401 : res.status,
+        err.details
+      )
     }
 
     const json = (await res.json()) as {
@@ -260,14 +300,13 @@ export async function logoutAdmin(session: PanelSession): Promise<void> {
         // Proceed with current token best-effort if refresh fails.
       }
     }
-    await fetch(`${getStrapiInternalUrl()}/admin/logout`, {
+    await strapiFetch("/admin/logout", {
       method: "POST",
       headers: {
         Authorization: `Bearer ${activeSession.accessToken}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({ deviceId: activeSession.deviceId }),
-      cache: "no-store",
     })
   } catch {
     // Best-effort revoke; cookie is cleared regardless.
@@ -300,19 +339,27 @@ export async function strapiAdminRequest<T>(
     if (!isFormData && init.body !== undefined && !headers.has("Content-Type")) {
       headers.set("Content-Type", "application/json")
     }
-    return fetch(`${getStrapiInternalUrl()}${path}`, {
-      ...init,
-      headers,
-      cache: "no-store",
-    })
+    return strapiFetch(
+      path,
+      { ...init, headers },
+      isFormData ? UPLOAD_TIMEOUT_MS : REQUEST_TIMEOUT_MS
+    )
   }
 
-  let res = await execute(session.accessToken)
-
-  if (res.status === 401 && !rotated) {
-    session = await refreshSession(session)
-    rotated = true
+  let res: Response
+  try {
     res = await execute(session.accessToken)
+    if (res.status === 401 && !rotated) {
+      session = await refreshSession(session)
+      rotated = true
+      res = await execute(session.accessToken)
+    }
+  } catch (err) {
+    // Nowy token musi trafić do ciasteczka, nawet gdy samo zapytanie się nie udało.
+    if (rotated && err instanceof StrapiAdminError && !err.rotatedSession) {
+      throw new StrapiAdminError(err.message, err.status, err.details, session)
+    }
+    throw err
   }
 
   if (!res.ok) {
@@ -603,6 +650,19 @@ export async function unpublishDocument<T = Record<string, unknown>>(
   return strapiAdminRequest(
     session,
     `/content-manager/collection-types/${safeUidSegment(uid)}/${safeDocumentIdSegment(documentId)}/actions/unpublish`,
+    { method: "POST", body: JSON.stringify({}) }
+  )
+}
+
+/** Przywraca szkic do stanu opublikowanego na stronie. */
+export async function discardDraft<T = Record<string, unknown>>(
+  session: PanelSession,
+  uid: string,
+  documentId: string
+): Promise<AuthResult<{ data: T }>> {
+  return strapiAdminRequest(
+    session,
+    `/content-manager/collection-types/${safeUidSegment(uid)}/${safeDocumentIdSegment(documentId)}/actions/discard`,
     { method: "POST", body: JSON.stringify({}) }
   )
 }

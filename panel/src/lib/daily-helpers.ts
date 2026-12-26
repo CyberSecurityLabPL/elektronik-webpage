@@ -137,6 +137,33 @@ function normalizeExistingSeoExtras(
   return out
 }
 
+export const SEO_TITLE_MAX = 60
+export const SEO_DESCRIPTION_MIN = 150
+export const SEO_DESCRIPTION_MAX = 220
+
+/** Zwraca opis problemu albo null. Limity pochodzą ze schematu shared.seo w Strapi. */
+export function validateSeo(
+  seoTitle: string,
+  seoDescription: string
+): string | null {
+  const title = seoTitle.trim()
+  const desc = seoDescription.trim()
+  if (!title && !desc) return null
+  if (!title || !desc) {
+    return "Aby zapisać sekcję SEO, wypełnij zarówno tytuł SEO, jak i opis SEO (lub pozostaw oba pola puste)."
+  }
+  if (title.length > SEO_TITLE_MAX) {
+    return `Tytuł SEO może mieć najwyżej ${SEO_TITLE_MAX} znaków (teraz ${title.length}).`
+  }
+  if (
+    desc.length < SEO_DESCRIPTION_MIN ||
+    desc.length > SEO_DESCRIPTION_MAX
+  ) {
+    return `Opis SEO musi mieć od ${SEO_DESCRIPTION_MIN} do ${SEO_DESCRIPTION_MAX} znaków (teraz ${desc.length}).`
+  }
+  return null
+}
+
 export function buildSeoPayload(
   seoTitle: string,
   seoDescription: string,

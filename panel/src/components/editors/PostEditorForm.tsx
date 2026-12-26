@@ -19,12 +19,18 @@ import {
   appendAuthorSignature,
   normalizeArticlePayload,
   resolveInitialSignatureState,
+  SEO_DESCRIPTION_MAX,
+  SEO_DESCRIPTION_MIN,
+  SEO_TITLE_MAX,
   stripAuthorSignature,
+  validateSeo,
 } from "@/lib/daily-helpers"
+import { revertAutoSavedDraft } from "@/lib/draft-revert"
 import {
   formatPolishDate,
   formatUpdatedBy,
   getPublishBadgeInfo,
+  getPublishStatus,
   panelFetch,
   type StrapiEditorRef,
 } from "@/lib/panel-client"
@@ -191,6 +197,12 @@ export function PostEditorForm({
   docIdRef.current = documentId
   const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const autoSavingRef = useRef(false)
+  const autoSavePromiseRef = useRef<Promise<void> | null>(null)
+  // Co autozapis zmienił w Strapi od ostatniego świadomego zapisu.
+  const autoSavedRef = useRef(false)
+  const createdByAutoSaveRef = useRef(false)
+  const baselineIsLiveRef = useRef(getPublishStatus(initial) === "published")
+  const baselineDataRef = useRef<Record<string, unknown> | null>(null)
   const manualBusyRef = useRef(false)
   const saveGenRef = useRef(0)
   const [autoSaveTick, setAutoSaveTick] = useState(0)
@@ -246,8 +258,7 @@ export function PostEditorForm({
   const buildPayload = useCallback(
     (forAutoSave = false) => {
       if (isArticle) {
-        const halfSeo =
-          Boolean(seoTitle.trim()) !== Boolean(seoDescription.trim())
+        const badSeo = validateSeo(seoTitle, seoDescription) !== null
         const finalContent = sigEnabled
           ? appendAuthorSignature(
               content,
@@ -262,11 +273,11 @@ export function PostEditorForm({
           customDate,
           redirectName,
           redirectUrl,
-          seoTitle: forAutoSave && halfSeo ? "" : seoTitle,
-          seoDescription: forAutoSave && halfSeo ? "" : seoDescription,
+          seoTitle: forAutoSave && badSeo ? "" : seoTitle,
+          seoDescription: forAutoSave && badSeo ? "" : seoDescription,
           existingSeo: initial?.seo ?? null,
         })
-        if (forAutoSave && halfSeo) {
+        if (forAutoSave && badSeo) {
           delete payload.seo
         }
         return payload
@@ -313,9 +324,8 @@ export function PostEditorForm({
     setAutoSaveState("pending")
     clearAutoSaveTimer()
     const requestSnapshot = snapshot
-    const halfSeo =
-      isArticle && Boolean(seoTitle.trim()) !== Boolean(seoDescription.trim())
-    const effectiveSavedSnapshot = halfSeo
+    const badSeo = isArticle && validateSeo(seoTitle, seoDescription) !== null
+    const effectiveSavedSnapshot = badSeo
       ? serializeFormState({
           ...currentFormState,
           seoTitle: lastSavedSeoRef.current.seoTitle,
@@ -323,8 +333,7 @@ export function PostEditorForm({
         })
       : requestSnapshot
 
-    autoSaveTimerRef.current = setTimeout(async () => {
-      if (autoSavingRef.current || manualBusyRef.current) return
+    const runAutoSave = async () => {
       const myGen = saveGenRef.current
       autoSavingRef.current = true
       setAutoSaveState("saving")
@@ -347,19 +356,15 @@ export function PostEditorForm({
               body: JSON.stringify({ data, publish: false }),
             })
         const nextId = res.data?.documentId || curId
+        autoSavedRef.current = true
         if (!curId && nextId) {
+          createdByAutoSaveRef.current = true
           docIdRef.current = nextId
           setDocumentId(nextId)
-          if (typeof window !== "undefined") {
-            window.history.replaceState(
-              null,
-              "",
-              `/panel${baseRoute}/${nextId}`
-            )
-          }
+          window.history.replaceState(null, "", `/panel${baseRoute}/${nextId}`)
         }
         if (myGen !== saveGenRef.current) return
-        if (!halfSeo) {
+        if (!badSeo) {
           lastSavedSeoRef.current = { seoTitle, seoDescription }
         }
         lastSavedSnapshotRef.current = effectiveSavedSnapshot
@@ -390,6 +395,11 @@ export function PostEditorForm({
           setAutoSaveTick((t) => t + 1)
         }
       }
+    }
+
+    autoSaveTimerRef.current = setTimeout(() => {
+      if (autoSavingRef.current || manualBusyRef.current) return
+      autoSavePromiseRef.current = runAutoSave()
     }, autoSaveIntervalMs)
 
     return () => clearAutoSaveTimer()
@@ -414,14 +424,10 @@ export function PostEditorForm({
         setMessage({ type: "error", text: "Tytuł jest wymagany." })
         return false
       }
-      if (
-        isArticle &&
-        Boolean(seoTitle.trim()) !== Boolean(seoDescription.trim())
-      ) {
-        setMessage({
-          type: "error",
-          text: "Aby zapisać sekcję SEO, wypełnij zarówno tytuł SEO, jak i opis SEO (lub pozostaw oba pola puste).",
-        })
+      const seoError = isArticle ? validateSeo(seoTitle, seoDescription) : null
+      if (seoError) {
+        setShowAdvanced(true)
+        setMessage({ type: "error", text: seoError })
         return false
       }
       clearAutoSaveTimer()
@@ -430,6 +436,9 @@ export function PostEditorForm({
       setSaving(true)
       setMessage(null)
       try {
+        // Trwający autozapis nowego wpisu zaraz poda jego identyfikator.
+        // Bez czekania powstałby drugi wpis.
+        await autoSavePromiseRef.current
         const data = buildPayload(false)
         const curId = docIdRef.current
         let res: {
@@ -478,6 +487,10 @@ export function PostEditorForm({
           sigValue,
         }
         const savedSnap = serializeFormState(savedCopy)
+        autoSavedRef.current = false
+        createdByAutoSaveRef.current = false
+        baselineDataRef.current = data
+        baselineIsLiveRef.current = publish
         lastSavedSeoRef.current = { seoTitle, seoDescription }
         lastSavedSnapshotRef.current = savedSnap
         setLastSavedSnapshot(savedSnap)
@@ -510,6 +523,7 @@ export function PostEditorForm({
       } finally {
         manualBusyRef.current = false
         setSaving(false)
+        setAutoSaveTick((t) => t + 1)
       }
     },
     [
@@ -523,7 +537,6 @@ export function PostEditorForm({
       isPublished,
       redirectName,
       redirectUrl,
-      router,
       seoDescription,
       seoTitle,
       sigEnabled,
@@ -533,25 +546,82 @@ export function PostEditorForm({
     ]
   )
 
-  const handleResetToBaseline = () => {
+  /** Przywraca formularz i szkic w Strapi do stanu sprzed zmian. */
+  const revertToBaseline = async () => {
     clearAutoSaveTimer()
     saveGenRef.current += 1
-    setUndoneDraft(currentFormState)
+    manualBusyRef.current = true
+    setSaving(true)
     applyFormState(baseline)
-    if (!docIdRef.current || !baseline.title.trim()) {
-      const bSnap = serializeFormState(baseline)
-      lastSavedSeoRef.current = {
-        seoTitle: baseline.seoTitle,
-        seoDescription: baseline.seoDescription,
-      }
-      lastSavedSnapshotRef.current = bSnap
-      setLastSavedSnapshot(bSnap)
+    const snap = serializeFormState(baseline)
+    lastSavedSeoRef.current = {
+      seoTitle: baseline.seoTitle,
+      seoDescription: baseline.seoDescription,
     }
+    lastSavedSnapshotRef.current = snap
+    setLastSavedSnapshot(snap)
     setAutoSaveState("idle")
-    setMessage({
-      type: "info",
-      text: "Przywrócono początkowy stan formularza.",
-    })
+    try {
+      await autoSavePromiseRef.current
+      if (!autoSavedRef.current || !docIdRef.current) return
+      const { deleted } = await revertAutoSavedDraft({
+        uid,
+        documentId: docIdRef.current,
+        createdByAutoSave: createdByAutoSaveRef.current,
+        baselineIsLive: baselineIsLiveRef.current,
+        baselineData:
+          baselineDataRef.current ??
+          (isArticle
+            ? normalizeArticlePayload({
+                title: baseline.title,
+                description: baseline.description,
+                content: initial?.content ?? "",
+                imageId: baseline.image?.id ?? null,
+                customDate: initial?.customDate ?? "",
+                redirectName: baseline.redirectName,
+                redirectUrl: baseline.redirectUrl,
+                seoTitle: baseline.seoTitle,
+                seoDescription: baseline.seoDescription,
+                existingSeo: initial?.seo ?? null,
+              })
+            : {
+                title: baseline.title,
+                description: baseline.description,
+                content: baseline.content,
+                image: baseline.image?.id ?? null,
+              }),
+        perms,
+      })
+      autoSavedRef.current = false
+      if (deleted) {
+        createdByAutoSaveRef.current = false
+        docIdRef.current = ""
+        setDocumentId("")
+        window.history.replaceState(null, "", `/panel${baseRoute}/nowy`)
+      }
+    } finally {
+      manualBusyRef.current = false
+      setSaving(false)
+      setAutoSaveTick((t) => t + 1)
+    }
+  }
+
+  const handleResetToBaseline = async () => {
+    setMessage(null)
+    setUndoneDraft(currentFormState)
+    try {
+      await revertToBaseline()
+      setMessage({
+        type: "info",
+        text: "Przywrócono początkowy stan formularza.",
+      })
+    } catch (err) {
+      setMessage({
+        type: "error",
+        text:
+          err instanceof Error ? err.message : "Nie udało się cofnąć szkicu.",
+      })
+    }
   }
 
   const handleRestoreUndone = () => {
@@ -563,25 +633,11 @@ export function PostEditorForm({
     setMessage(null)
   }
 
-  const handleDiscardForLeave = useCallback(() => {
-    clearAutoSaveTimer()
-    saveGenRef.current += 1
-    applyFormState(baseline)
-    const snap = serializeFormState(baseline)
-    lastSavedSeoRef.current = {
-      seoTitle: baseline.seoTitle,
-      seoDescription: baseline.seoDescription,
-    }
-    lastSavedSnapshotRef.current = snap
-    setLastSavedSnapshot(snap)
-    setAutoSaveState("idle")
-  }, [applyFormState, baseline])
-
   useUnsavedChangesGuard({
     isDirty: hasUnsavedChanges,
     label: isArticle ? "Aktualności" : "Ogłoszenia",
     onSave: () => handleSave(false),
-    onDiscard: handleDiscardForLeave,
+    onDiscard: revertToBaseline,
   })
 
   const handleUnpublish = async () => {
@@ -594,6 +650,7 @@ export function PostEditorForm({
     try {
       await panelFetch(`/cm/${uid}/${curId}/publish`, { method: "DELETE" })
       setIsPublished(false)
+      baselineIsLiveRef.current = false
       setMessage({
         type: "success",
         text: "Cofnięto publikację — wpis jest teraz szkicem.",
@@ -606,6 +663,7 @@ export function PostEditorForm({
     } finally {
       manualBusyRef.current = false
       setSaving(false)
+      setAutoSaveTick((t) => t + 1)
     }
   }
 
@@ -705,7 +763,7 @@ export function PostEditorForm({
           <Button
             variant="ghost"
             disabled={saving || !canResetToBaseline}
-            onClick={handleResetToBaseline}
+            onClick={() => void handleResetToBaseline()}
             title="Przywróć treść sprzed zmian"
           >
             <RotateCcw className="h-4 w-4" /> Cofnij zmiany
@@ -764,6 +822,7 @@ export function PostEditorForm({
               <Button
                 size="sm"
                 variant="outline"
+                disabled={saving}
                 onClick={handleRestoreUndone}
               >
                 <Undo2 className="h-3.5 w-3.5" /> Przywróć cofnięte
@@ -879,6 +938,7 @@ export function PostEditorForm({
                   <Label htmlFor="seo-title">SEO: Tytuł</Label>
                   <Input
                     id="seo-title"
+                    maxLength={SEO_TITLE_MAX}
                     value={seoTitle}
                     onChange={(e) => setSeoTitle(e.target.value)}
                   />
@@ -890,6 +950,10 @@ export function PostEditorForm({
                     value={seoDescription}
                     onChange={(e) => setSeoDescription(e.target.value)}
                   />
+                  <p className="text-xs text-slate-500">
+                    Od {SEO_DESCRIPTION_MIN} do {SEO_DESCRIPTION_MAX} znaków,
+                    teraz {seoDescription.trim().length}.
+                  </p>
                 </div>
               </div>
             )}

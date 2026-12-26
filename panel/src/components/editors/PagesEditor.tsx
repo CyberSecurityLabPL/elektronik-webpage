@@ -15,13 +15,21 @@ import {
   useConfirmNavigation,
   useUnsavedChangesGuard,
 } from "@/components/UnsavedChangesProvider"
-import { buildSeoPayload } from "@/lib/daily-helpers"
+import {
+  buildSeoPayload,
+  SEO_DESCRIPTION_MAX,
+  SEO_DESCRIPTION_MIN,
+  SEO_TITLE_MAX,
+  validateSeo,
+} from "@/lib/daily-helpers"
+import { revertAutoSavedDraft } from "@/lib/draft-revert"
 import { slugifyPolish } from "@/lib/formatters"
 import { MarkdownPreview } from "@/lib/markdown-preview"
 import {
   formatPolishDate,
   formatUpdatedBy,
   getPublishBadgeInfo,
+  getPublishStatus,
   panelFetch,
   type StrapiEditorRef,
 } from "@/lib/panel-client"
@@ -157,6 +165,12 @@ export function PagesEditor({
   const lastSavedSeoRef = useRef({ seoTitle: "", seoDesc: "" })
   const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const autoSavingRef = useRef(false)
+  const autoSavePromiseRef = useRef<Promise<void> | null>(null)
+  // Co autozapis zmienił w Strapi od ostatniego świadomego zapisu.
+  const autoSavedRef = useRef(false)
+  const createdByAutoSaveRef = useRef(false)
+  const baselineIsLiveRef = useRef(false)
+  const baselineSeoRef = useRef<CmsPageRow["seo"]>(null)
   const manualBusyRef = useRef(false)
   const saveGenRef = useRef(0)
   const [autoSaveTick, setAutoSaveTick] = useState(0)
@@ -239,6 +253,10 @@ export function PagesEditor({
     const snap = serializePageForm(fresh)
     setEditing(null)
     editingRef.current = null
+    autoSavedRef.current = false
+    createdByAutoSaveRef.current = false
+    baselineIsLiveRef.current = false
+    baselineSeoRef.current = null
     applyFormState(fresh)
     setBaseline(fresh)
     setUndoneDraft(null)
@@ -287,6 +305,10 @@ export function PagesEditor({
       const snap = serializePageForm(nextState)
       setEditing(full)
       editingRef.current = full
+      autoSavedRef.current = false
+      createdByAutoSaveRef.current = false
+      baselineIsLiveRef.current = getPublishStatus(full) === "published"
+      baselineSeoRef.current = full.seo ?? null
       applyFormState(nextState)
       setBaseline(nextState)
       setUndoneDraft(null)
@@ -363,8 +385,8 @@ export function PagesEditor({
 
     setAutoSaveState("pending")
     clearAutoSaveTimer()
-    const halfSeo = Boolean(seoTitle.trim()) !== Boolean(seoDesc.trim())
-    const effectiveSavedSnapshot = halfSeo
+    const badSeo = validateSeo(seoTitle, seoDesc) !== null
+    const effectiveSavedSnapshot = badSeo
       ? serializePageForm({
           ...currentFormState,
           seoTitle: lastSavedSeoRef.current.seoTitle,
@@ -372,8 +394,7 @@ export function PagesEditor({
         })
       : pageSnapshot
 
-    autoSaveTimerRef.current = setTimeout(async () => {
-      if (autoSavingRef.current || manualBusyRef.current) return
+    const runAutoSave = async () => {
       const myGen = saveGenRef.current
       autoSavingRef.current = true
       setAutoSaveState("saving")
@@ -390,7 +411,7 @@ export function PagesEditor({
           description: description.trim(),
           content,
         }
-        if (!halfSeo) {
+        if (!badSeo) {
           data.seo = buildSeoPayload(seoTitle, seoDesc, curEditing?.seo ?? null)
         }
         const res = curEditing
@@ -407,12 +428,14 @@ export function PagesEditor({
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ data, publish: false }),
             })
+        autoSavedRef.current = true
         if (res.data) {
+          if (!curEditing) createdByAutoSaveRef.current = true
           editingRef.current = res.data
           setEditing(res.data)
         }
         if (myGen !== saveGenRef.current) return
-        if (!halfSeo) {
+        if (!badSeo) {
           lastSavedSeoRef.current = { seoTitle, seoDesc }
         }
         lastSavedSnapshotRef.current = effectiveSavedSnapshot
@@ -443,6 +466,11 @@ export function PagesEditor({
           setAutoSaveTick((t) => t + 1)
         }
       }
+    }
+
+    autoSaveTimerRef.current = setTimeout(() => {
+      if (autoSavingRef.current || manualBusyRef.current) return
+      autoSavePromiseRef.current = runAutoSave()
     }, autoSaveIntervalMs)
 
     return () => clearAutoSaveTimer()
@@ -475,10 +503,10 @@ export function PagesEditor({
         )
         return false
       }
-      if (Boolean(seoTitle.trim()) !== Boolean(seoDesc.trim())) {
-        setError(
-          "Aby zapisać sekcję SEO, wypełnij zarówno tytuł SEO, jak i opis SEO (lub pozostaw oba pola puste)."
-        )
+      const seoError = validateSeo(seoTitle, seoDesc)
+      if (seoError) {
+        setShowSeo(true)
+        setError(seoError)
         return false
       }
       clearAutoSaveTimer()
@@ -488,6 +516,9 @@ export function PagesEditor({
       setError(null)
       setNotice(null)
       try {
+        // Trwający autozapis nowej podstrony zaraz poda jej identyfikator.
+        // Bez czekania powstałaby druga podstrona.
+        await autoSavePromiseRef.current
         const curEditing = editingRef.current
         const data: Record<string, unknown> = {
           heading: heading.trim(),
@@ -533,6 +564,10 @@ export function PagesEditor({
           seoDesc,
         }
         const savedSnap = serializePageForm(savedCopy)
+        autoSavedRef.current = false
+        createdByAutoSaveRef.current = false
+        baselineIsLiveRef.current = publish && perms.publish
+        baselineSeoRef.current = editingRef.current?.seo ?? null
         lastSavedSeoRef.current = { seoTitle, seoDesc }
         lastSavedSnapshotRef.current = savedSnap
         setLastSavedSnapshot(savedSnap)
@@ -560,6 +595,7 @@ export function PagesEditor({
       } finally {
         manualBusyRef.current = false
         setSaving(false)
+        setAutoSaveTick((t) => t + 1)
       }
     },
     [
@@ -576,26 +612,68 @@ export function PagesEditor({
     ]
   )
 
-  const handleResetToBaseline = () => {
+  /** Przywraca formularz i szkic w Strapi do stanu sprzed zmian. */
+  const revertToBaseline = async () => {
     clearAutoSaveTimer()
     saveGenRef.current += 1
-    setUndoneDraft(currentFormState)
+    manualBusyRef.current = true
+    setSaving(true)
     applyFormState(baseline)
-    if (
-      !editingRef.current ||
-      !baseline.heading.trim() ||
-      !baseline.slug.trim()
-    ) {
-      const bSnap = serializePageForm(baseline)
-      lastSavedSeoRef.current = {
-        seoTitle: baseline.seoTitle,
-        seoDesc: baseline.seoDesc,
-      }
-      lastSavedSnapshotRef.current = bSnap
-      setLastSavedSnapshot(bSnap)
+    const snap = serializePageForm(baseline)
+    lastSavedSeoRef.current = {
+      seoTitle: baseline.seoTitle,
+      seoDesc: baseline.seoDesc,
     }
+    lastSavedSnapshotRef.current = snap
+    setLastSavedSnapshot(snap)
     setAutoSaveState("idle")
-    setNotice("Przywrócono początkowy stan podstrony.")
+    try {
+      await autoSavePromiseRef.current
+      const documentId = editingRef.current?.documentId
+      if (!autoSavedRef.current || !documentId) return
+      const { deleted } = await revertAutoSavedDraft({
+        uid: "api::page.page",
+        documentId,
+        createdByAutoSave: createdByAutoSaveRef.current,
+        baselineIsLive: baselineIsLiveRef.current,
+        baselineData: {
+          heading: baseline.heading,
+          slug: baseline.slug,
+          description: baseline.description,
+          content: baseline.content,
+          seo: buildSeoPayload(
+            baseline.seoTitle,
+            baseline.seoDesc,
+            baselineSeoRef.current
+          ),
+        },
+        perms,
+      })
+      autoSavedRef.current = false
+      if (deleted) {
+        createdByAutoSaveRef.current = false
+        editingRef.current = null
+        setEditing(null)
+      }
+    } finally {
+      manualBusyRef.current = false
+      setSaving(false)
+      setAutoSaveTick((t) => t + 1)
+    }
+  }
+
+  const handleResetToBaseline = async () => {
+    setError(null)
+    setNotice(null)
+    setUndoneDraft(currentFormState)
+    try {
+      await revertToBaseline()
+      setNotice("Przywrócono początkowy stan podstrony.")
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Nie udało się cofnąć szkicu."
+      )
+    }
   }
 
   const handleRestoreUndone = () => {
@@ -607,25 +685,11 @@ export function PagesEditor({
     setNotice(null)
   }
 
-  const handleDiscardForLeave = useCallback(() => {
-    clearAutoSaveTimer()
-    saveGenRef.current += 1
-    applyFormState(baseline)
-    const snap = serializePageForm(baseline)
-    lastSavedSeoRef.current = {
-      seoTitle: baseline.seoTitle,
-      seoDesc: baseline.seoDesc,
-    }
-    lastSavedSnapshotRef.current = snap
-    setLastSavedSnapshot(snap)
-    setAutoSaveState("idle")
-  }, [applyFormState, baseline])
-
   useUnsavedChangesGuard({
     isDirty: hasUnsavedChanges,
     label: "Podstrony",
     onSave: () => handleSave(false),
-    onDiscard: handleDiscardForLeave,
+    onDiscard: revertToBaseline,
   })
 
   const handleUnpublish = async () => {
@@ -641,6 +705,7 @@ export function PagesEditor({
         method: "DELETE",
       })
       setIsPublished(false)
+      baselineIsLiveRef.current = false
       await load()
       setNotice("Cofnięto publikację — podstrona jest teraz szkicem.")
     } catch (err) {
@@ -650,6 +715,7 @@ export function PagesEditor({
     } finally {
       manualBusyRef.current = false
       setSaving(false)
+      setAutoSaveTick((t) => t + 1)
     }
   }
 
@@ -826,7 +892,7 @@ export function PagesEditor({
             <Button
               variant="ghost"
               disabled={saving || !canResetToBaseline}
-              onClick={handleResetToBaseline}
+              onClick={() => void handleResetToBaseline()}
               title="Przywróć stan sprzed zmian"
             >
               <RotateCcw className="h-4 w-4" /> Cofnij zmiany
@@ -894,6 +960,7 @@ export function PagesEditor({
                 <Button
                   size="sm"
                   variant="outline"
+                  disabled={saving}
                   onClick={handleRestoreUndone}
                 >
                   <Undo2 className="h-3.5 w-3.5" /> Przywróć cofnięte
@@ -973,6 +1040,7 @@ export function PagesEditor({
                   <Label>SEO: Tytuł</Label>
                   <Input
                     placeholder="Tytuł dla wyszukiwarek (max 60 znaków)"
+                    maxLength={SEO_TITLE_MAX}
                     value={seoTitle}
                     onChange={(e) => setSeoTitle(e.target.value)}
                   />
@@ -984,6 +1052,10 @@ export function PagesEditor({
                     value={seoDesc}
                     onChange={(e) => setSeoDesc(e.target.value)}
                   />
+                  <p className="text-xs text-slate-500">
+                    Od {SEO_DESCRIPTION_MIN} do {SEO_DESCRIPTION_MAX} znaków,
+                    teraz {seoDesc.trim().length}.
+                  </p>
                 </div>
               </div>
             )}

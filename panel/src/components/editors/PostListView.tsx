@@ -30,7 +30,7 @@ import {
   User,
 } from "lucide-react"
 import Link from "next/link"
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 
 interface PostRow {
   documentId: string
@@ -85,7 +85,9 @@ export function PostListView({
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
+  const loadSeqRef = useRef(0)
   const load = useCallback(async () => {
+    const reqId = ++loadSeqRef.current
     setLoading(true)
     setError(null)
     try {
@@ -100,13 +102,19 @@ export function PostListView({
         results: PostRow[]
         pagination: { pageCount: number; total: number }
       }>(`/cm/${uid}?${sp.toString()}`)
+      if (reqId !== loadSeqRef.current) return
       setRows(res.results ?? [])
       setPageCount(res.pagination?.pageCount ?? 1)
       setTotal(res.pagination?.total ?? 0)
+      // Po usunięciu ostatniego wpisu na stronie wróć do ostatniej istniejącej.
+      if (page > 1 && !res.results?.length) {
+        setPage(Math.max(1, res.pagination?.pageCount ?? 1))
+      }
     } catch (err) {
+      if (reqId !== loadSeqRef.current) return
       setError(err instanceof Error ? err.message : "Błąd ładowania listy.")
     } finally {
-      setLoading(false)
+      if (reqId === loadSeqRef.current) setLoading(false)
     }
   }, [isArticle, page, pageSize, q, statusFilter, uid])
 

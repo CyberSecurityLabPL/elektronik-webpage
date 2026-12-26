@@ -107,6 +107,8 @@ export function GalleryManager({ mediaPerms }: { mediaPerms: MediaPerms }) {
   useEffect(() => {
     if (lightboxId === null) return
     const onKey = (e: KeyboardEvent) => {
+      // W polu opisu strzałki mają przesuwać kursor, a nie zmieniać zdjęcie.
+      if (e.target instanceof HTMLInputElement && e.key !== "Escape") return
       if (e.key === "Escape") {
         setLightboxId(null)
       } else if (e.key === "ArrowLeft" && lightboxIdx > 0) {
@@ -150,6 +152,7 @@ export function GalleryManager({ mediaPerms }: { mediaPerms: MediaPerms }) {
 
   const handleSaveAlt = async (id: number) => {
     setError(null)
+    setNotice(null)
     setSavingAlt(true)
     try {
       await panelFetch(`/media/${id}`, {
@@ -308,7 +311,11 @@ export function GalleryManager({ mediaPerms }: { mediaPerms: MediaPerms }) {
             >
               <button
                 type="button"
-                onClick={() => setLightboxId(file.id)}
+                onClick={() => {
+                  setError(null)
+                  setNotice(null)
+                  setLightboxId(file.id)
+                }}
                 className="relative block aspect-[4/3] w-full cursor-pointer overflow-hidden bg-slate-100"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -442,6 +449,15 @@ export function GalleryManager({ mediaPerms }: { mediaPerms: MediaPerms }) {
                 </button>
               )}
             </div>
+
+            {(error || notice) && (
+              <AlertBanner
+                variant={error ? "error" : "success"}
+                className="rounded-none border-x-0 border-b-0"
+              >
+                {error || notice}
+              </AlertBanner>
+            )}
 
             {/* Footer controls */}
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50 px-4 py-3">

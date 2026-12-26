@@ -16,6 +16,7 @@ export interface UnifiedCapabilities {
   canPublishPage: boolean
   canCreateGroup: boolean
   canEditGroup: boolean
+  canPublishGroup: boolean
   canReorderGroups: boolean
   canDeleteGroup: boolean
   canCreateItem: boolean
@@ -37,6 +38,8 @@ export interface UnifiedRecord extends Record<string, unknown> {
 export interface UnifiedGroupEntry {
   group: UnifiedRecord
   items: UnifiedRecord[]
+  /** false = grupa istnieje w Strapi, ale nie jest podpięta do strony. */
+  linked: boolean
 }
 
 export interface UnifiedGroupState {
@@ -114,7 +117,8 @@ async function isDocumentPublished(
       "published"
     )
     return {
-      published: Boolean(res.data?.data),
+      // Dla nieopublikowanego wpisu Strapi odpowiada 200 z pustym obiektem.
+      published: Boolean(res.data?.data?.documentId),
       session: res.session,
       rotated: res.rotated,
     }
@@ -133,6 +137,44 @@ async function isDocumentPublished(
   }
 }
 
+/** Zmienia nazwę grupy. Szkic pozostaje szkicem. */
+export async function renameGroup(
+  initialSession: PanelSession,
+  config: UnifiedGroupSectionConfig,
+  groupDocumentId: string,
+  title: string,
+  perms: PermissionMap
+): Promise<{ session: PanelSession; rotated: boolean }> {
+  const payload = { [config.groupTitleField]: title }
+  let session = initialSession
+  let rotated = false
+  let live = false
+  if (getModelPerms(perms, config.groupUid).publish) {
+    const check = await isDocumentPublished(
+      session,
+      config.groupUid,
+      groupDocumentId
+    )
+    session = check.session
+    rotated = check.rotated
+    live = check.published
+  }
+  const res = live
+    ? await strapiAdmin.publishDocument(
+        session,
+        config.groupUid,
+        groupDocumentId,
+        payload
+      )
+    : await strapiAdmin.updateDocument(
+        session,
+        config.groupUid,
+        groupDocumentId,
+        payload
+      )
+  return { session: res.session, rotated: rotated || res.rotated }
+}
+
 async function isSingleTypePublished(
   session: PanelSession,
   uid: string
@@ -144,7 +186,8 @@ async function isSingleTypePublished(
       "published"
     )
     return {
-      published: Boolean(res.data?.data),
+      // Dla nieopublikowanego wpisu Strapi odpowiada 200 z pustym obiektem.
+      published: Boolean(res.data?.data?.documentId),
       session: res.session,
       rotated: res.rotated,
     }
@@ -160,6 +203,47 @@ async function isSingleTypePublished(
   }
 }
 
+/** Rola bez dostępu do strony (np. Author) dostaje 403. To nie błąd sekcji. */
+async function tryGetPage(
+  session: PanelSession,
+  uid: string
+): Promise<{
+  page: UnifiedRecord | null
+  denied: boolean
+  session: PanelSession
+  rotated: boolean
+}> {
+  try {
+    const res = await strapiAdmin.getSingleType<UnifiedRecord>(session, uid)
+    return {
+      page: res.data?.data ?? null,
+      denied: false,
+      session: res.session,
+      rotated: res.rotated,
+    }
+  } catch (err) {
+    if (err instanceof strapiAdmin.StrapiAdminError && err.status === 403) {
+      return {
+        page: null,
+        denied: true,
+        session: err.rotatedSession ?? session,
+        rotated: Boolean(err.rotatedSession),
+      }
+    }
+    throw err
+  }
+}
+
+/** Bez wglądu w stronę nie da się bezpiecznie zmieniać jej ani jej kolejności. */
+function withoutPageAccess(caps: UnifiedCapabilities): UnifiedCapabilities {
+  return {
+    ...caps,
+    canEditPage: false,
+    canPublishPage: false,
+    canReorderGroups: false,
+  }
+}
+
 async function tryGetRelations(
   session: PanelSession,
   uid: string,
@@ -167,6 +251,7 @@ async function tryGetRelations(
   field: string
 ): Promise<{
   results: strapiAdmin.StrapiRelationRef[]
+  denied: boolean
   session: PanelSession
   rotated: boolean
 }> {
@@ -174,6 +259,7 @@ async function tryGetRelations(
     const res = await strapiAdmin.getRelations(session, uid, documentId, field)
     return {
       results: res.data?.results ?? [],
+      denied: false,
       session: res.session,
       rotated: res.rotated,
     }
@@ -181,6 +267,7 @@ async function tryGetRelations(
     if (err instanceof strapiAdmin.StrapiAdminError && err.status === 403) {
       return {
         results: [],
+        denied: true,
         session: err.rotatedSession ?? session,
         rotated: Boolean(err.rotatedSession),
       }
@@ -201,6 +288,7 @@ export function computeGroupCapabilities(
     canPublishPage: page.publish,
     canCreateGroup: group.create,
     canEditGroup: group.update,
+    canPublishGroup: group.publish,
     canReorderGroups: page.update,
     canDeleteGroup: group.delete,
     canCreateItem: child.create,
@@ -224,6 +312,7 @@ export function computeFlatCapabilities(
     canPublishPage: page.publish,
     canCreateGroup: false,
     canEditGroup: false,
+    canPublishGroup: false,
     canReorderGroups: false,
     canDeleteGroup: false,
     canCreateItem: child.create,
@@ -243,7 +332,7 @@ export async function loadUnifiedGroupState(
 ): Promise<UnifiedGroupState> {
   let session = initialSession
   let rotated = false
-  const capabilities = computeGroupCapabilities(config, perms)
+  let capabilities = computeGroupCapabilities(config, perms)
 
   const pagePerms = getModelPerms(perms, config.pageUid)
   const groupPerms = getModelPerms(perms, config.groupUid)
@@ -251,15 +340,14 @@ export async function loadUnifiedGroupState(
 
   let page: UnifiedRecord | null = null
   let orderedGroupRefs: strapiAdmin.StrapiRelationRef[] = []
+  let linksKnown = pagePerms.read
 
   if (pagePerms.read) {
-    const pageRes = await strapiAdmin.getSingleType<UnifiedRecord>(
-      session,
-      config.pageUid
-    )
+    const pageRes = await tryGetPage(session, config.pageUid)
     session = pageRes.session
     rotated = rotated || pageRes.rotated
-    page = pageRes.data?.data ?? null
+    page = pageRes.page
+    linksKnown = !pageRes.denied
 
     if (page?.documentId && groupPerms.read) {
       const relRes = await tryGetRelations(
@@ -271,8 +359,10 @@ export async function loadUnifiedGroupState(
       session = relRes.session
       rotated = rotated || relRes.rotated
       orderedGroupRefs = relRes.results
+      linksKnown = !relRes.denied
     }
   }
+  if (!linksKnown) capabilities = withoutPageAccess(capabilities)
 
   const [gRes, cRes] = await Promise.all([
     groupPerms.read
@@ -314,6 +404,7 @@ export async function loadUnifiedGroupState(
       seenGroupIds.add(g.documentId)
     }
   }
+  const linkedCount = orderedGroups.length
   for (const g of allGroups) {
     if (!seenGroupIds.has(g.documentId)) {
       orderedGroups.push(g)
@@ -350,7 +441,7 @@ export async function loadUnifiedGroupState(
         }
       }
     }
-    return { group: grp, items }
+    return { group: grp, items, linked: !linksKnown || idx < linkedCount }
   })
 
   const unassigned = allChildren.filter(
@@ -367,7 +458,7 @@ export async function loadUnifiedFlatState(
 ): Promise<UnifiedFlatState> {
   let session = initialSession
   let rotated = false
-  const capabilities = computeFlatCapabilities(config, perms)
+  let capabilities = computeFlatCapabilities(config, perms)
 
   const pagePerms = getModelPerms(perms, config.pageUid)
   const childPerms = getModelPerms(perms, config.childUid)
@@ -376,13 +467,17 @@ export async function loadUnifiedFlatState(
   let orderedChildRefs: strapiAdmin.StrapiRelationRef[] = []
 
   if (pagePerms.read) {
-    const pageRes = await strapiAdmin.getSingleType<UnifiedRecord>(
-      session,
-      config.pageUid
-    )
+    const pageRes = await tryGetPage(session, config.pageUid)
     session = pageRes.session
     rotated = rotated || pageRes.rotated
-    page = pageRes.data?.data ?? null
+    page = pageRes.page
+    if (pageRes.denied) {
+      capabilities = {
+        ...withoutPageAccess(capabilities),
+        canReorderItems: false,
+        canAttachItems: false,
+      }
+    }
 
     if (page?.documentId && childPerms.read) {
       const rel = await tryGetRelations(
@@ -748,19 +843,79 @@ export async function createAndAttachGroup(
   return { savedGroup, session, rotated }
 }
 
+/** Aktualne powiązania rodzica, żeby zmiana kolejności niczego nie odpięła. */
+async function getCurrentTargets(
+  initialSession: PanelSession,
+  parentUid: string,
+  parentDocumentId: string | null,
+  field: string
+): Promise<{
+  targets: RelationTarget[]
+  session: PanelSession
+  rotated: boolean
+}> {
+  let session = initialSession
+  let rotated = false
+  let documentId = parentDocumentId
+  if (!documentId) {
+    const page = await strapiAdmin.getSingleType<UnifiedRecord>(
+      session,
+      parentUid
+    )
+    session = page.session
+    rotated = page.rotated
+    documentId = page.data?.data?.documentId ?? null
+  }
+  if (!documentId) return { targets: [], session, rotated }
+  const rel = await strapiAdmin.getRelations(
+    session,
+    parentUid,
+    documentId,
+    field
+  )
+  return {
+    targets: rel.data.results.map((r) => ({
+      id: r.id,
+      documentId: r.documentId,
+    })),
+    session: rel.session,
+    rotated: rotated || rel.rotated,
+  }
+}
+
+/**
+ * Zapisuje kolejność przez `set`, który w Strapi zastępuje całą listę. Powiązania
+ * nieznane klientowi (filtr, ograniczona rola, zmiana innej osoby) zostają na końcu.
+ * Z `onlyAttached` lista nie podpina też niczego, co nie było podpięte.
+ */
 export async function reorderRelation(
   initialSession: PanelSession,
   parentUid: string,
   parentDocumentId: string | null,
   field: string,
   orderedTargets: RelationTarget[],
-  publishParent: boolean
+  publishParent: boolean,
+  opts: { onlyAttached?: boolean } = {}
 ): Promise<{ session: PanelSession; rotated: boolean }> {
-  let session = initialSession
-  let rotated = false
+  const current = await getCurrentTargets(
+    initialSession,
+    parentUid,
+    parentDocumentId,
+    field
+  )
+  let session = current.session
+  let rotated = current.rotated
+  const attachedIds = new Set(current.targets.map((t) => t.documentId))
+  const orderedIds = new Set(orderedTargets.map((t) => t.documentId))
+  const finalTargets = [
+    ...orderedTargets.filter(
+      (t) => !opts.onlyAttached || attachedIds.has(t.documentId)
+    ),
+    ...current.targets.filter((t) => !orderedIds.has(t.documentId)),
+  ]
   const payload = {
     [field]: {
-      set: orderedTargets.map((t) => ({ id: t.id, documentId: t.documentId })),
+      set: finalTargets.map((t) => ({ id: t.id, documentId: t.documentId })),
     },
   }
 

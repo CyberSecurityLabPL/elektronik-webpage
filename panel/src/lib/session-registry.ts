@@ -3,6 +3,7 @@ import fs from "node:fs/promises"
 import path from "node:path"
 import { getSettingsFilePath } from "./panel-settings"
 import type { PanelSession } from "./session"
+import { sharedState } from "./shared-state"
 
 export interface ActivePanelSession {
   deviceId: string
@@ -76,15 +77,18 @@ export function extractClientIp(req?: Request): string | null {
   return null
 }
 
-let cachedRegistry: {
-  path: string
-  mtimeMs: number
-  data: SessionRegistryFile
-} | null = null
-let writeChain: Promise<void> = Promise.resolve()
+// Wspólne dla proxy i API: dwie osobne kolejki mogłyby nadpisać sobie unieważnienia.
+const shared = sharedState("session-registry", () => ({
+  cached: null as {
+    path: string
+    mtimeMs: number
+    data: SessionRegistryFile
+  } | null,
+  writeChain: Promise.resolve() as Promise<void>,
+}))
 
 export function resetSessionRegistryCache(): void {
-  cachedRegistry = null
+  shared.cached = null
 }
 
 function sanitizeRegistry(raw: unknown): SessionRegistryFile {
@@ -109,15 +113,15 @@ async function readRegistry(): Promise<SessionRegistryFile> {
   try {
     const stat = await fs.stat(filePath)
     if (
-      cachedRegistry &&
-      cachedRegistry.path === filePath &&
-      cachedRegistry.mtimeMs === stat.mtimeMs
+      shared.cached &&
+      shared.cached.path === filePath &&
+      shared.cached.mtimeMs === stat.mtimeMs
     ) {
-      return cachedRegistry.data
+      return shared.cached.data
     }
     const raw = await fs.readFile(filePath, "utf8")
     const parsed = sanitizeRegistry(JSON.parse(raw))
-    cachedRegistry = { path: filePath, mtimeMs: stat.mtimeMs, data: parsed }
+    shared.cached = { path: filePath, mtimeMs: stat.mtimeMs, data: parsed }
     return parsed
   } catch {
     return emptyRegistry()
@@ -164,18 +168,18 @@ async function mutateRegistry<T>(
       await fs.rename(tmpPath, filePath)
       try {
         const stat = await fs.stat(filePath)
-        cachedRegistry = { path: filePath, mtimeMs: stat.mtimeMs, data: copy }
+        shared.cached = { path: filePath, mtimeMs: stat.mtimeMs, data: copy }
       } catch {
-        cachedRegistry = null
+        shared.cached = null
       }
     } catch {
       // Best-effort persistence: never break auth if disk is read-only in tests.
-      cachedRegistry = { path: filePath, mtimeMs: -1, data: copy }
+      shared.cached = { path: filePath, mtimeMs: -1, data: copy }
     }
   }
 
-  const next = writeChain.then(run, run)
-  writeChain = next.catch(() => {})
+  const next = shared.writeChain.then(run, run)
+  shared.writeChain = next.catch(() => {})
   await next
   return result
 }

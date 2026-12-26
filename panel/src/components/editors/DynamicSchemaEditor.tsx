@@ -106,6 +106,9 @@ function serializeValues(
           throw new Error(`Nieprawidłowy format JSON w polu „${f.label}”.`)
         }
       }
+    } else if (["enumeration", "email", "uid"].includes(f.kind)) {
+      // Pusty tekst nie przechodzi walidacji tych typów w Strapi.
+      out[f.name] = String(val ?? "").trim() || null
     } else {
       out[f.name] = String(val ?? "").trim()
     }
@@ -330,13 +333,20 @@ export function DynamicSchemaEditor({
   const openCreate = () => {
     setEditing(null)
     setFormValues(initValues(schema.fields, null))
+    setError(null)
     setModalOpen(true)
   }
 
   const openEdit = (row: RecordRow) => {
     setEditing(row)
     setFormValues(initValues(schema.fields, row))
+    setError(null)
     setModalOpen(true)
+  }
+
+  const closeModal = () => {
+    setModalOpen(false)
+    setError(null)
   }
 
   const handleSaveRow = async (publish: boolean) => {
@@ -412,7 +422,7 @@ export function DynamicSchemaEditor({
         </AlertBanner>
       )}
 
-      {error && <AlertBanner variant="error">{error}</AlertBanner>}
+      {error && !modalOpen && <AlertBanner variant="error">{error}</AlertBanner>}
       {notice && <AlertBanner variant="success">{notice}</AlertBanner>}
 
       {loading ? (
@@ -509,7 +519,8 @@ export function DynamicSchemaEditor({
 
       <Modal
         open={modalOpen}
-        onClose={() => setModalOpen(false)}
+        onClose={closeModal}
+        persistent
         title={editing ? "Edycja wpisu" : "Nowy wpis"}
       >
         <div className="space-y-5">
@@ -518,8 +529,9 @@ export function DynamicSchemaEditor({
             values={formValues}
             onChange={setFormValues}
           />
-          <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
-            <Button variant="outline" onClick={() => setModalOpen(false)}>
+          {error && <AlertBanner variant="error">{error}</AlertBanner>}
+          <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-3">
+            <Button variant="outline" onClick={closeModal}>
               Anuluj
             </Button>
             <Button

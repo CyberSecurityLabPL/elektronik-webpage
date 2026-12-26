@@ -18,6 +18,8 @@ docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build -
 
 Skopiuj `panel/.env.example` do `panel/.env` i ustaw wymagane zmienne:
 
+> Utwórz ten plik na serwerze **przed** wdrożeniem. Bez niego `docker compose` zgłosi błąd i nie uruchomi żadnej usługi, także strony i Strapi.
+
 ```env
 PANEL_PUBLIC_URL=https://elektronik.zgora.pl
 PANEL_BASE_PATH=/panel

@@ -1,10 +1,13 @@
 import crypto from "node:crypto"
+import { sharedState } from "./shared-state"
 
 const GRACE_TTL_MS = 20_000
 const MAX_CACHE_ENTRIES = 200
 
-const inflight = new Map<string, Promise<unknown>>()
-const recent = new Map<string, { value: unknown; expiresAt: number }>()
+const { inflight, recent } = sharedState("refresh-lock", () => ({
+  inflight: new Map<string, Promise<unknown>>(),
+  recent: new Map<string, { value: unknown; expiresAt: number }>(),
+}))
 
 function hashToken(token: string): string {
   return crypto.createHash("sha256").update(token).digest("hex")

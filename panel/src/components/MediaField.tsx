@@ -39,6 +39,9 @@ export function MediaField({
   const [library, setLibrary] = useState<StrapiMediaFile[]>([])
   const [loadingLib, setLoadingLib] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
+  // Wgrywanie trwa, a formularz się zmienia: stary onChange nadpisałby inne pola.
+  const onChangeRef = useRef(onChange)
+  onChangeRef.current = onChange
 
   const isImage = (mime?: string, url?: string) =>
     Boolean(mime?.startsWith("image/")) ||
@@ -63,7 +66,8 @@ export function MediaField({
         throw new Error(json.error || "Nie udało się wgrać pliku.")
       }
       const f = json.files[0]
-      onChange({
+      setPickerOpen(false)
+      onChangeRef.current({
         id: f.id,
         name: f.name,
         url: f.url,
@@ -195,7 +199,9 @@ export function MediaField({
         }}
       />
 
-      {error && <p className="text-xs text-red-600">{error}</p>}
+      {error && !pickerOpen && (
+        <p className="text-xs text-red-600">{error}</p>
+      )}
 
       <Modal
         open={pickerOpen}
@@ -223,6 +229,8 @@ export function MediaField({
               Wgraj nowy
             </Button>
           </div>
+
+          {error && <p className="text-xs text-red-600">{error}</p>}
 
           {loadingLib ? (
             <p className="py-8 text-center text-sm text-slate-500">

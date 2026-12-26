@@ -45,6 +45,33 @@ interface BellDoc {
   status?: string
 }
 
+/** Schemat Strapi wymaga dokładnie tylu lekcji w rozkładzie. */
+const LESSON_COUNT = 10
+const STANDARD_BREAKS = [10, 10, 10, 15, 10, 10, 5]
+const SHORT_BREAKS = [5, 5, 5, 10, 5, 5, 5]
+
+function validateLessons(lessons: LessonRow[]): string | null {
+  if (lessons.length !== LESSON_COUNT) {
+    return `Rozkład musi mieć dokładnie ${LESSON_COUNT} lekcji (teraz ${lessons.length}).`
+  }
+  let prevEnd = -1
+  for (const [idx, lesson] of lessons.entries()) {
+    const start = parseMinutes(lesson.startDate)
+    const end = parseMinutes(lesson.endDate)
+    if (start === null || end === null) {
+      return `Lekcja ${idx + 1}: wpisz godzinę rozpoczęcia i zakończenia.`
+    }
+    if (end <= start) {
+      return `Lekcja ${idx + 1}: koniec musi być później niż początek.`
+    }
+    if (start < prevEnd) {
+      return `Lekcja ${idx + 1} zaczyna się przed końcem poprzedniej.`
+    }
+    prevEnd = end
+  }
+  return null
+}
+
 function parseMinutes(hhmm: string): number | null {
   const m = hhmm.match(/^(\d{1,2}):(\d{2})$/)
   if (!m) return null
@@ -113,7 +140,8 @@ export function BellsEditor({ perms }: { perms: CrudPerms }) {
     setTitle("")
     setDefaultLessonMin(45)
     setDefaultBreakMin(10)
-    setLessons(generateSchedule("08:00", 45, [10, 10, 10, 15, 10, 10, 5], 8))
+    setLessons(generateSchedule("08:00", 45, STANDARD_BREAKS, LESSON_COUNT))
+    setError(null)
     setModalOpen(true)
   }
 
@@ -126,6 +154,7 @@ export function BellsEditor({ perms }: { perms: CrudPerms }) {
         endDate: fromStrapiTime(l.endDate),
       }))
     )
+    setError(null)
     setModalOpen(true)
   }
 
@@ -144,7 +173,13 @@ export function BellsEditor({ perms }: { perms: CrudPerms }) {
       }
     }
     setLessons(mapped)
+    setError(null)
     setModalOpen(true)
+  }
+
+  const closeModal = () => {
+    setModalOpen(false)
+    setError(null)
   }
 
   const addNextLesson = () => {
@@ -254,18 +289,21 @@ export function BellsEditor({ perms }: { perms: CrudPerms }) {
       setError("Podaj nazwę rozkładu dzwonków.")
       return
     }
+    const lessonsError = validateLessons(lessons)
+    if (lessonsError) {
+      setError(lessonsError)
+      return
+    }
     setSaving(true)
     setError(null)
     setNotice(null)
     try {
       const data = {
         title: title.trim(),
-        lessons: lessons
-          .filter((l) => l.startDate && l.endDate)
-          .map((l) => ({
-            startDate: toStrapiTime(l.startDate),
-            endDate: toStrapiTime(l.endDate),
-          })),
+        lessons: lessons.map((l) => ({
+          startDate: toStrapiTime(l.startDate),
+          endDate: toStrapiTime(l.endDate),
+        })),
       }
       if (editing) {
         await panelFetch(`/cm/api::bell.bell/${editing.documentId}`, {
@@ -319,7 +357,7 @@ export function BellsEditor({ perms }: { perms: CrudPerms }) {
         )}
       </div>
 
-      {error && <AlertBanner variant="error">{error}</AlertBanner>}
+      {error && !modalOpen && <AlertBanner variant="error">{error}</AlertBanner>}
       {notice && <AlertBanner variant="success">{notice}</AlertBanner>}
 
       {loading ? (
@@ -427,7 +465,8 @@ export function BellsEditor({ perms }: { perms: CrudPerms }) {
 
       <Modal
         open={modalOpen}
-        onClose={() => setModalOpen(false)}
+        onClose={closeModal}
+        persistent
         title={editing ? "Edytuj rozkład dzwonków" : "Nowy rozkład dzwonków"}
         maxWidth="max-w-3xl"
       >
@@ -459,8 +498,8 @@ export function BellsEditor({ perms }: { perms: CrudPerms }) {
                       generateSchedule(
                         "08:00",
                         45,
-                        [10, 10, 10, 15, 10, 10, 5],
-                        8
+                        STANDARD_BREAKS,
+                        LESSON_COUNT
                       )
                     )
                   }}
@@ -474,7 +513,7 @@ export function BellsEditor({ perms }: { perms: CrudPerms }) {
                     setDefaultLessonMin(30)
                     setDefaultBreakMin(5)
                     setLessons(
-                      generateSchedule("08:00", 30, [5, 5, 5, 10, 5, 5, 5], 8)
+                      generateSchedule("08:00", 30, SHORT_BREAKS, LESSON_COUNT)
                     )
                   }}
                 >
@@ -525,8 +564,15 @@ export function BellsEditor({ perms }: { perms: CrudPerms }) {
           {/* Lessons list with live duration + break adjusters */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <Label>Godziny lekcji ({lessons.length})</Label>
-              <Button size="sm" variant="outline" onClick={addNextLesson}>
+              <Label>
+                Godziny lekcji ({lessons.length} z {LESSON_COUNT})
+              </Label>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={lessons.length >= LESSON_COUNT}
+                onClick={addNextLesson}
+              >
                 <Plus className="h-3.5 w-3.5" /> Dodaj kolejną lekcję (auto)
               </Button>
             </div>
@@ -631,8 +677,9 @@ export function BellsEditor({ perms }: { perms: CrudPerms }) {
             </div>
           </div>
 
+          {error && <AlertBanner variant="error">{error}</AlertBanner>}
           <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
-            <Button variant="outline" onClick={() => setModalOpen(false)}>
+            <Button variant="outline" onClick={closeModal}>
               Anuluj
             </Button>
             {perms.publish ? (

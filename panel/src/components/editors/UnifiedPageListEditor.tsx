@@ -10,7 +10,7 @@ import {
   Modal,
   Textarea,
 } from "@/components/ui/primitives"
-import { panelFetch } from "@/lib/panel-client"
+import { getPublishStatus, panelFetch } from "@/lib/panel-client"
 import type { UnifiedFlatSectionConfig } from "@/lib/sections"
 import type {
   RelationOption,
@@ -28,6 +28,7 @@ import {
   RefreshCw,
   RotateCcw,
   Save,
+  Send,
   Trash2,
   Unlink,
 } from "lucide-react"
@@ -92,9 +93,9 @@ export function UnifiedPageListEditor({
   const [pageDesc, setPageDesc] = useState("")
   const [extraPageVals, setExtraPageVals] = useState<Record<string, string>>({})
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (keepError = false) => {
     setLoading(true)
-    setError(null)
+    if (!keepError) setError(null)
     try {
       const data = await panelFetch<FlatStatePayload>(`/unified/${config.key}`)
       setState(data)
@@ -141,12 +142,23 @@ export function UnifiedPageListEditor({
     }
   }
 
+  const pageIsDraft = Boolean(
+    state?.page?.documentId && getPublishStatus(state.page) === "draft"
+  )
+
+  const closeItemModal = () => {
+    setItemModal(null)
+    setError(null)
+  }
+
   const openCreate = () => {
+    setError(null)
     setFormValues(extractInitialFormValues(config.fields, null))
     setItemModal({ mode: "create" })
   }
 
   const openEdit = (item: UnifiedRecord) => {
+    setError(null)
     setFormValues(extractInitialFormValues(config.fields, item))
     setItemModal({ mode: "edit", item })
   }
@@ -211,7 +223,7 @@ export function UnifiedPageListEditor({
       setNotice("Zmieniono kolejność wpisów.")
     } else {
       setState((cur) => (cur ? { ...cur, items: prevItems } : cur))
-      await load()
+      await load(true)
     }
   }
 
@@ -271,7 +283,7 @@ export function UnifiedPageListEditor({
     }
   }
 
-  const handleSavePageSettings = async () => {
+  const handleSavePageSettings = async (publish = false) => {
     const data: Record<string, unknown> = {
       heading: pageHeading.trim(),
       description: pageDesc.trim(),
@@ -280,11 +292,17 @@ export function UnifiedPageListEditor({
     const res = await runAction({
       action: "update-page-settings",
       data,
-      publish: true,
+      publish: publish || !pageIsDraft,
     })
     if (res) {
       await load()
-      setNotice("Zapisano ustawienia strony.")
+      setNotice(
+        publish
+          ? "Opublikowano stronę."
+          : pageIsDraft
+            ? "Zapisano ustawienia. Strona nadal nie jest opublikowana."
+            : "Zapisano ustawienia strony."
+      )
     }
   }
 
@@ -369,7 +387,7 @@ export function UnifiedPageListEditor({
               <Button
                 variant="primary"
                 disabled={busy}
-                onClick={() => void handleSavePageSettings()}
+                onClick={() => void handleSavePageSettings(false)}
               >
                 <Save className="h-4 w-4" /> Zapisz ustawienia
               </Button>
@@ -378,7 +396,28 @@ export function UnifiedPageListEditor({
         </Card>
       )}
 
-      {error && <AlertBanner variant="error">{error}</AlertBanner>}
+      {pageIsDraft && (
+        <AlertBanner variant="warning">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>
+              Ta strona nie jest opublikowana, więc zmiany nie są widoczne dla
+              odwiedzających.
+            </span>
+            {caps?.canEditPage && caps.canPublishPage && (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy}
+                onClick={() => void handleSavePageSettings(true)}
+              >
+                <Send className="h-3.5 w-3.5" /> Opublikuj stronę
+              </Button>
+            )}
+          </div>
+        </AlertBanner>
+      )}
+
+      {error && !itemModal && <AlertBanner variant="error">{error}</AlertBanner>}
       {notice && <AlertBanner variant="success">{notice}</AlertBanner>}
 
       {undoUnlink && (
@@ -468,7 +507,7 @@ export function UnifiedPageListEditor({
                   dragIdx === idx ? "bg-slate-100 opacity-50" : ""
                 } ${overIdx === idx && dragIdx !== null && dragIdx !== idx ? "border-t-2 border-t-brand bg-brand-soft/30" : ""}`}
               >
-                <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                <div className="flex min-w-0 flex-1 basis-full items-center gap-2.5 sm:basis-0">
                   {caps?.canReorderItems && (
                     <span
                       tabIndex={0}
@@ -502,7 +541,7 @@ export function UnifiedPageListEditor({
                   />
                 </div>
 
-                <div className="flex items-center gap-1">
+                <div className="ml-auto flex items-center gap-1">
                   {caps?.canReorderItems && (
                     <div className="flex items-center sm:hidden">
                       <Button
@@ -631,7 +670,8 @@ export function UnifiedPageListEditor({
 
       <Modal
         open={Boolean(itemModal)}
-        onClose={() => setItemModal(null)}
+        onClose={closeItemModal}
+        persistent
         title={
           itemModal?.mode === "edit"
             ? `Edytuj ${config.itemLabelSingular}`
@@ -645,8 +685,9 @@ export function UnifiedPageListEditor({
             onChange={setFormValues}
             relationOptions={state?.relationOptions}
           />
+          {error && <AlertBanner variant="error">{error}</AlertBanner>}
           <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
-            <Button variant="outline" onClick={() => setItemModal(null)}>
+            <Button variant="outline" onClick={closeItemModal}>
               Anuluj
             </Button>
             {caps?.canPublishItem ? (

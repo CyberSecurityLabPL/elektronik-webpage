@@ -44,6 +44,17 @@ export function ContactEditor({
       email !== saved.email)
 
   const handleSave = useCallback(async (): Promise<boolean> => {
+    if (!phone.trim() || !email.trim() || !address.trim()) {
+      setMsg({
+        type: "error",
+        text: "Uzupełnij telefon, e-mail i adres. Puste pola zniknęłyby ze strony Kontakt.",
+      })
+      return false
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setMsg({ type: "error", text: "Podaj poprawny adres e-mail." })
+      return false
+    }
     setSaving(true)
     setMsg(null)
     try {

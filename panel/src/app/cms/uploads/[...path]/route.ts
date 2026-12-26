@@ -15,7 +15,8 @@ function buildSafePath(segments: string[]): string | null {
 
 async function proxyUpload(
   segments: string[],
-  method: "GET" | "HEAD"
+  method: "GET" | "HEAD",
+  signal: AbortSignal
 ): Promise<Response> {
   const safePath = buildSafePath(segments)
   if (!safePath) {
@@ -30,6 +31,7 @@ async function proxyUpload(
     upstream = await fetch(`${getStrapiInternalUrl()}/uploads/${safePath}`, {
       method,
       cache: "no-store",
+      signal,
     })
   } catch {
     return NextResponse.json(
@@ -68,17 +70,17 @@ async function proxyUpload(
 }
 
 export async function GET(
-  _req: Request,
+  req: Request,
   ctx: { params: Promise<{ path: string[] }> }
 ) {
   const { path } = await ctx.params
-  return proxyUpload(path, "GET")
+  return proxyUpload(path, "GET", req.signal)
 }
 
 export async function HEAD(
-  _req: Request,
+  req: Request,
   ctx: { params: Promise<{ path: string[] }> }
 ) {
   const { path } = await ctx.params
-  return proxyUpload(path, "HEAD")
+  return proxyUpload(path, "HEAD", req.signal)
 }

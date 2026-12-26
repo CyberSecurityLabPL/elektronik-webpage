@@ -334,6 +334,11 @@ describe("permissions, sidebar visibility, and unified relations", () => {
       session: baseSession,
       rotated: false,
     })
+    vi.spyOn(api, "getRelations").mockResolvedValue({
+      data: { results: [] },
+      session: baseSession,
+      rotated: false,
+    })
     const pub = vi.spyOn(api, "publishDocument").mockResolvedValue({
       data: { data: {} },
       session: baseSession,
