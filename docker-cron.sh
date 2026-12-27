@@ -14,7 +14,7 @@ echo "Czekam aż Strapi się uruchomi pod ${STRAPI_URL}..."
 while [ "$(curl -o /dev/null -s -w "%{http_code}" ${STRAPI_URL})" != "200" ]; do
     sleep 5
 done
-echo "Strapi działa — uruchamiam frontend."
+echo "Strapi działa — uruchamiam frontend i panel pracownika."
 
-# Uruchom frontend
-docker compose up ${FRONTEND_SERVICE} -d
+# Uruchom frontend i panel pracownika
+docker compose up ${FRONTEND_SERVICE} ${PANEL_SERVICE:-panel} -d
