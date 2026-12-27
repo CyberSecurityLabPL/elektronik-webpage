@@ -1,0 +1,15 @@
+/node_modules
+/.next/
+/out/
+/build
+/coverage
+/data/
+.DS_Store
+*.pem
+package-lock.json
+npm-debug.log*
+.env
+.env.*
+!.env.example
+*.tsbuildinfo
+next-env.d.ts
